@@ -7,6 +7,7 @@ class FamilyApp : Application() {
         super.onCreate()
         Prefs.init(this)
         PhotoStore.init(this)
+        CalendarStore.init(this)
         WebServer(this).start()
     }
 }

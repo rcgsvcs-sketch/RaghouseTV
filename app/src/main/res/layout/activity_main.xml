@@ -37,6 +37,45 @@
         android:layout_gravity="bottom"
         android:background="@drawable/shade_bottom" />
 
+    <!-- Scrolling calendar and reminder bar -->
+    <LinearLayout
+        android:id="@+id/ticker"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_gravity="top"
+        android:background="#B3070A12"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="56dp"
+        android:paddingEnd="24dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="18dp"
+            android:fontFamily="sans-serif"
+            android:letterSpacing="0.12"
+            android:text="UP NEXT"
+            android:textColor="@color/accent"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tickerText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="marquee"
+            android:focusable="false"
+            android:fontFamily="sans-serif-medium"
+            android:marqueeRepeatLimit="marquee_forever"
+            android:scrollHorizontally="true"
+            android:singleLine="true"
+            android:textColor="#FFFFFF"
+            android:textSize="17sp" />
+    </LinearLayout>
+
     <FrameLayout
         android:id="@+id/ui"
         android:layout_width="match_parent"
@@ -44,6 +83,7 @@
         android:clipChildren="false">
 
         <LinearLayout
+            android:id="@+id/clockBlock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="56dp"
@@ -159,7 +199,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|center_horizontal"
-        android:layout_marginTop="28dp"
+        android:layout_marginTop="58dp"
         android:alpha="0"
         android:background="@drawable/toast_bg"
         android:fontFamily="sans-serif-medium"

@@ -11,6 +11,11 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -22,7 +27,12 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.time.Duration
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Calendar
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -36,6 +46,11 @@ class MainActivity : Activity() {
     private lateinit var greeting: TextView
     private lateinit var toast: TextView
     private lateinit var appsList: RecyclerView
+    private lateinit var ticker: View
+    private lateinit var tickerText: TextView
+    private lateinit var clockBlock: View
+    private var lastTicker = ""
+    private val alerted = HashSet<String>()
     private lateinit var adapter: AppsAdapter
 
     private val handler = Handler(Looper.getMainLooper())
@@ -57,12 +72,14 @@ class MainActivity : Activity() {
     private val greetTick = object : Runnable {
         override fun run() {
             updateGreeting()
+            updateTicker()
             handler.postDelayed(this, 30_000)
         }
     }
     private val idleTick = Runnable { enterPhotoMode() }
     private val hideToast = Runnable { toast.animate().alpha(0f).setDuration(300).start() }
 
+    private val calendarChanged: () -> Unit = { updateTicker() }
     private val photosChanged: () -> Unit = {
         reloadPhotos()
         if (resumed) restartSlideshow()
@@ -90,6 +107,9 @@ class MainActivity : Activity() {
         greeting = findViewById(R.id.greeting)
         toast = findViewById(R.id.toast)
         appsList = findViewById(R.id.apps)
+        ticker = findViewById(R.id.ticker)
+        tickerText = findViewById(R.id.tickerText)
+        clockBlock = findViewById(R.id.clockBlock)
 
         adapter = AppsAdapter(::openTile, ::toggleFront)
         appsList.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -105,6 +125,7 @@ class MainActivity : Activity() {
         }
         ContextCompat.registerReceiver(this, packagesChanged, filter, ContextCompat.RECEIVER_EXPORTED)
         PhotoStore.addListener(photosChanged)
+        CalendarStore.addListener(calendarChanged)
         Prefs.prefs.registerOnSharedPreferenceChangeListener(prefsChanged)
 
         reloadPhotos()
@@ -113,6 +134,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         PhotoStore.removeListener(photosChanged)
+        CalendarStore.removeListener(calendarChanged)
         Prefs.prefs.unregisterOnSharedPreferenceChangeListener(prefsChanged)
         try { unregisterReceiver(packagesChanged) } catch (_: Exception) {}
         handler.removeCallbacksAndMessages(null)
@@ -126,6 +148,7 @@ class MainActivity : Activity() {
         Prefs.bypassUntil = 0L
         exitPhotoMode(animate = false)
         updateGreeting()
+        updateTicker()
         handler.removeCallbacks(greetTick)
         handler.postDelayed(greetTick, 30_000)
         restartSlideshow()
@@ -160,6 +183,82 @@ class MainActivity : Activity() {
         }
         val name = Prefs.greetingName
         greeting.text = if (name.isBlank()) "Good $part" else "Good $part, $name"
+    }
+
+    // ---------------- Calendar bar ----------------
+
+    private val timeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+    private val dayFmt = DateTimeFormatter.ofPattern("EEE", Locale.US)
+
+    private fun updateTicker() {
+        val now = ZonedDateTime.now(ZoneId.systemDefault())
+        val items = CalendarStore.upcoming.filter { item ->
+            val end = item.end
+            end == null || end.isAfter(now)
+        }
+        val dp = resources.displayMetrics.density
+        val lp = clockBlock.layoutParams as android.widget.FrameLayout.LayoutParams
+        if (items.isEmpty()) {
+            ticker.visibility = View.GONE
+            lp.topMargin = (30 * dp).toInt()
+            clockBlock.layoutParams = lp
+            lastTicker = ""
+            return
+        }
+        ticker.visibility = View.VISIBLE
+        lp.topMargin = (62 * dp).toInt()
+        clockBlock.layoutParams = lp
+
+        val gold = getColor(R.color.accent)
+        val soft = 0xB3FFFFFF.toInt()
+        val sb = SpannableStringBuilder()
+        items.take(15).forEachIndexed { i, item ->
+            if (i > 0) sb.append("        •        ")
+            val label = whenLabel(item, now)
+            if (label.isNotEmpty()) {
+                val a = sb.length
+                sb.append(label)
+                sb.setSpan(ForegroundColorSpan(soft), a, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.setSpan(StyleSpan(Typeface.BOLD), a, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.append("   ")
+            }
+            val t = sb.length
+            sb.append(item.title)
+            val start = item.start
+            val soon = start != null && !item.allDay && start.isBefore(now.plusMinutes(60))
+            if (soon) sb.setSpan(ForegroundColorSpan(gold), t, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        val plain = sb.toString() + items.count { e -> !e.allDay && e.start?.isBefore(now.plusMinutes(60)) == true }
+        if (plain != lastTicker) {
+            lastTicker = plain
+            tickerText.text = sb
+            tickerText.isSelected = true // starts the scrolling
+        }
+
+        // Pop-up about 15 minutes before a timed event
+        for (item in items) {
+            val start = item.start ?: continue
+            if (item.allDay) continue
+            val mins = Duration.between(now, start).toMinutes()
+            if (mins in 0..15 && alerted.add(item.key)) {
+                val inText = if (mins <= 1) "Starting now" else "In $mins minutes"
+                showToast("$inText:  ${item.title}  (${start.format(timeFmt)})", 20_000)
+            }
+        }
+    }
+
+    private fun whenLabel(item: TickerItem, now: ZonedDateTime): String {
+        val start = item.start ?: return ""
+        val today = now.toLocalDate()
+        val day = when (start.toLocalDate()) {
+            today -> "Today"
+            today.plusDays(1) -> "Tomorrow"
+            else -> start.format(dayFmt)
+        }
+        if (item.allDay) return day
+        val end = item.end
+        if (!start.isAfter(now) && end != null && end.isAfter(now)) return "Now"
+        return "$day ${start.format(timeFmt)}"
     }
 
     // ---------------- Photos ----------------
@@ -396,10 +495,10 @@ class MainActivity : Activity() {
 
     // ---------------- Messages ----------------
 
-    private fun showToast(text: String) {
+    private fun showToast(text: String, millis: Long = 3500) {
         toast.text = text
         toast.animate().alpha(1f).setDuration(200).start()
         handler.removeCallbacks(hideToast)
-        handler.postDelayed(hideToast, 3500)
+        handler.postDelayed(hideToast, millis)
     }
 }

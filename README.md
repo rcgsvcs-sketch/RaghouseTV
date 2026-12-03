@@ -8,6 +8,7 @@ This app replaces the regular home screen on your stick. Your family photos fade
 - **Hold OK** on a tile to move it to the front.
 - **Back** switches to photos only. Any button brings the menu back. The menu also hides by itself after a minute.
 - Lets you add or remove photos from your phone's browser. There's no cable and no extra app, and a 4-digit PIN keeps strangers out.
+- Scrolls your **Google Calendar** events and your own reminders across the top of the screen, with a pop-up 15 minutes before each event.
 - Has tiles for the TV's Settings and for the regular Google TV home screen, so you're never locked out.
 
 ---
@@ -53,6 +54,23 @@ adb shell appops set com.familyhome.tv ACCESS_RESTRICTED_SETTINGS allow
 4. Tap **Choose photos** and pick as many as you like. They show up on the TV right away.
 
 On that same page you can remove photos, change the name in the greeting, set how long each photo stays on screen, and choose when the menu hides.
+
+## 5. Show your Google Calendar across the top
+
+1. On a **computer**, open **calendar.google.com**. On a phone, use the browser in "Desktop site" mode, because the Calendar app doesn't show this.
+2. Click the gear ⚙ → **Settings**. On the left, click your calendar under **Settings for my calendars**.
+3. Scroll to **Integrate calendar** and copy **Secret address in iCal format**.
+4. On the Family Home phone page, under **Google Calendar**, paste the address and tap **Add calendar**. Add a family or shared calendar the same way.
+
+What you get:
+- An **UP NEXT** bar along the top of the TV that scrolls today's and the next couple of days' events. For example: *Today 5:00 PM Dentist • Tomorrow 9:00 AM Job walk • Sat Kids' game*.
+- Events turn **gold** when they're less than an hour away.
+- A **pop-up** about 15 minutes before each timed event.
+- The bar stays visible in photos-only mode.
+- **Reminders** you type on the phone page, like "Trash goes out tonight". They can have a time and repeat every day or week, or have no time and stay up until you remove them.
+- The TV checks your calendars every 15 minutes. "Check now" on the phone page checks right away. Under Settings, choose how many days ahead to show (default 3).
+
+Keep the secret address private, because anyone who has it can see that calendar. It's stored only on your TV. If you ever share it by mistake, use **Reset** next to it in Google Calendar settings, then paste the new one.
 
 ---
 

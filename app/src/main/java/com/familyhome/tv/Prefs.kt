@@ -51,6 +51,11 @@ object Prefs {
         get() = sp.getInt("idle", 60)
         set(v) = sp.edit().putInt("idle", v.coerceIn(0, 3600)).apply()
 
+    /** How many days ahead the calendar bar shows (today counts as 1). */
+    var calendarDays: Int
+        get() = sp.getInt("calDays", 3)
+        set(v) = sp.edit().putInt("calDays", v.coerceIn(1, 14)).apply()
+
     val pin: String get() = sp.getString("pin", "0000") ?: "0000"
 
     var pinned: List<String>

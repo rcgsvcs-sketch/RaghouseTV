@@ -99,6 +99,9 @@ class WebServer(private val ctx: Context) {
                         .put("name", Prefs.greetingName)
                         .put("seconds", Prefs.slideSeconds)
                         .put("idle", Prefs.idleSeconds)
+                        .put("calDays", Prefs.calendarDays)
+                        .put("calendars", calendarsJson())
+                        .put("reminders", remindersJson())
                 )
             }
 
@@ -130,7 +133,38 @@ class WebServer(private val ctx: Context) {
                 if (j.has("name")) Prefs.greetingName = j.getString("name")
                 if (j.has("seconds")) Prefs.slideSeconds = j.getInt("seconds")
                 if (j.has("idle")) Prefs.idleSeconds = j.getInt("idle")
+                if (j.has("calDays")) {
+                    Prefs.calendarDays = j.getInt("calDays")
+                    CalendarStore.rebuildSoon()
+                }
                 sendJson(out, 200, JSONObject().put("ok", true))
+            }
+
+            method == "POST" && path == "/api/calendar/add" -> {
+                val j = readJson(input, length)
+                val cal = CalendarStore.addCalendar(j.optString("url"))
+                sendJson(out, 200, JSONObject().put("ok", true).put("id", cal.id))
+            }
+
+            method == "POST" && path.startsWith("/api/calendar/delete/") -> {
+                val ok = CalendarStore.removeCalendar(path.removePrefix("/api/calendar/delete/"))
+                sendJson(out, if (ok) 200 else 404, JSONObject().put("ok", ok))
+            }
+
+            method == "POST" && path == "/api/calendar/refresh" -> {
+                CalendarStore.refreshNow()
+                sendJson(out, 200, JSONObject().put("ok", true))
+            }
+
+            method == "POST" && path == "/api/reminder/add" -> {
+                val j = readJson(input, length)
+                val r = CalendarStore.addReminder(j.optString("text"), j.optString("when"), j.optString("repeat", "none"))
+                sendJson(out, 200, JSONObject().put("ok", true).put("id", r.id))
+            }
+
+            method == "POST" && path.startsWith("/api/reminder/delete/") -> {
+                val ok = CalendarStore.removeReminder(path.removePrefix("/api/reminder/delete/"))
+                sendJson(out, if (ok) 200 else 404, JSONObject().put("ok", ok))
             }
 
             method == "GET" && path.startsWith("/photo/") -> {
@@ -141,6 +175,38 @@ class WebServer(private val ctx: Context) {
 
             else -> send(out, 404, "text/plain", "Not found".toByteArray())
         }
+    }
+
+    private fun readJson(inp: InputStream, length: Long): JSONObject {
+        if (length <= 0 || length > 20_000) throw IOException("Request too large")
+        val bytes = ByteArrayOutputStream()
+        copyExactly(inp, bytes, length)
+        return JSONObject(bytes.toString("UTF-8"))
+    }
+
+    private fun calendarsJson(): JSONArray {
+        val arr = JSONArray()
+        for (c in CalendarStore.calendars()) {
+            val st = CalendarStore.statusOf(c.id)
+            arr.put(
+                JSONObject()
+                    .put("id", c.id)
+                    .put("name", st?.name ?: "Calendar")
+                    .put("link", c.url.substringAfter("://").substringBefore("/") + "/…")
+                    .put("lastSync", st?.lastSync ?: 0L)
+                    .put("events", st?.events ?: 0)
+                    .put("error", st?.error ?: JSONObject.NULL)
+            )
+        }
+        return arr
+    }
+
+    private fun remindersJson(): JSONArray {
+        val arr = JSONArray()
+        for (r in CalendarStore.reminders()) {
+            arr.put(JSONObject().put("id", r.id).put("text", r.text).put("when", r.whenIso ?: "").put("repeat", r.repeat))
+        }
+        return arr
     }
 
     private fun readHead(inp: InputStream): String? {

@@ -32,6 +32,15 @@
   .ok { color:#7EE08A; }
   #pinBox { max-width:360px; }
   .hidden { display:none !important; }
+  .list { list-style:none; padding:0; margin:12px 0 0; }
+  .list li { display:flex; gap:12px; align-items:center; justify-content:space-between; padding:12px 0; border-top:1px solid var(--line); }
+  .list li:first-child { border-top:0; }
+  .list .meta { color:var(--soft); font-size:14px; }
+  .list button { padding:8px 12px; font-size:14px; flex:none; }
+  select, input[type=datetime-local] { width:100%; padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:#0F1422; color:var(--text); font-size:16px; }
+  details { margin-top:12px; color:var(--soft); }
+  details summary { cursor:pointer; color:var(--accent); font-weight:600; }
+  details ol { padding-left:20px; margin:8px 0 0; }
 </style>
 </head>
 <body>
@@ -61,11 +70,46 @@
     </section>
 
     <section>
+      <h2>Google Calendar</h2>
+      <p class="sub" style="margin:0">Events show in the scrolling bar at the top of the TV. The TV checks for changes every 15 minutes.</p>
+      <ul id="cals" class="list"></ul>
+      <label for="calUrl">Paste your calendar's secret iCal address</label>
+      <input id="calUrl" type="text" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <p style="margin-top:12px"><button id="calAdd">Add calendar</button> <button id="calSync" class="ghost">Check now</button> <span id="calMsg"></span></p>
+      <details>
+        <summary>Where do I find the secret address?</summary>
+        <ol>
+          <li>Open <b>calendar.google.com</b> on a computer (or your phone's browser in "Desktop site" mode). The Google Calendar app doesn't show it.</li>
+          <li>Click the gear ⚙ → <b>Settings</b>.</li>
+          <li>On the left under <b>Settings for my calendars</b>, click your calendar.</li>
+          <li>Scroll to <b>Integrate calendar</b> and copy <b>Secret address in iCal format</b>.</li>
+          <li>Paste it above. Add a family or shared calendar the same way.</li>
+        </ol>
+        <p>Keep that link private: anyone who has it can see the calendar. It's stored only on your TV.</p>
+      </details>
+    </section>
+
+    <section>
+      <h2>Reminders</h2>
+      <p class="sub" style="margin:0">Your own messages for the bar, like "Trash goes out tonight". Leave the time empty to show it until you remove it.</p>
+      <ul id="rems" class="list"></ul>
+      <label for="remText">Reminder</label>
+      <input id="remText" type="text" maxlength="120" placeholder="e.g. Trash goes out tonight">
+      <div class="row">
+        <div><label for="remWhen">When (optional)</label><input id="remWhen" type="datetime-local"></div>
+        <div><label for="remRepeat">Repeat</label>
+          <select id="remRepeat"><option value="none">Doesn't repeat</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></div>
+      </div>
+      <p style="margin-top:14px"><button id="remAdd">Add reminder</button> <span id="remMsg"></span></p>
+    </section>
+
+    <section>
       <h2>Settings</h2>
       <div class="row">
         <div><label for="name">Name in the greeting</label><input id="name" type="text" maxlength="40" placeholder="e.g. Zboy"></div>
         <div><label for="seconds">Seconds per photo</label><input id="seconds" type="number" min="3" max="300"></div>
         <div><label for="idle">Hide menu after (seconds, 0 = never)</label><input id="idle" type="number" min="0" max="3600"></div>
+        <div><label for="calDays">Days of events in the bar</label><input id="calDays" type="number" min="1" max="14"></div>
       </div>
       <p style="margin-top:16px"><button id="save">Save settings</button> <span id="saveMsg"></span></p>
     </section>
@@ -95,7 +139,10 @@
     $("name").value = state.name || "";
     $("seconds").value = state.seconds;
     $("idle").value = state.idle;
+    $("calDays").value = state.calDays;
     drawPhotos(state.photos || []);
+    drawCals(state.calendars || []);
+    drawRems(state.reminders || []);
   }
 
   function drawPhotos(list) {
@@ -123,6 +170,64 @@
       d.appendChild(img); d.appendChild(b); grid.appendChild(d);
     });
   }
+
+  function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+  function row(listEl, html, onRemove) {
+    var li = document.createElement("li");
+    li.innerHTML = "<div>" + html + "</div>";
+    var b = document.createElement("button");
+    b.className = "ghost"; b.textContent = "Remove";
+    b.onclick = function () { b.disabled = true; onRemove().then(refresh).catch(function (e) { alert(e.message); b.disabled = false; }); };
+    li.appendChild(b); listEl.appendChild(li);
+  }
+
+  function drawCals(list) {
+    var ul = $("cals"); ul.innerHTML = "";
+    if (!list.length) { ul.innerHTML = '<li class="meta">No calendars added yet.</li>'; return; }
+    list.forEach(function (c) {
+      var when = c.lastSync ? new Date(c.lastSync).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "not yet";
+      var meta = c.error ? '<span class="err">' + esc(c.error) + '</span>'
+                         : c.events + " upcoming event" + (c.events === 1 ? "" : "s") + " · checked " + when;
+      row(ul, "<b>" + esc(c.name) + '</b><div class="meta">' + esc(c.link) + "</div><div class=\"meta\">" + meta + "</div>",
+          function () { return api("/api/calendar/delete/" + c.id, { method: "POST" }); });
+    });
+  }
+
+  function drawRems(list) {
+    var ul = $("rems"); ul.innerHTML = "";
+    if (!list.length) { ul.innerHTML = '<li class="meta">No reminders yet.</li>'; return; }
+    var rep = { none: "", daily: " · every day", weekly: " · every week" };
+    list.forEach(function (r) {
+      var when = r.when ? new Date(r.when).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "Always showing";
+      row(ul, "<b>" + esc(r.text) + '</b><div class="meta">' + esc(when) + (rep[r.repeat] || "") + "</div>",
+          function () { return api("/api/reminder/delete/" + r.id, { method: "POST" }); });
+    });
+  }
+
+  function post(path, body) {
+    return api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  }
+
+  $("calAdd").onclick = function () {
+    var url = $("calUrl").value.trim();
+    $("calMsg").textContent = "";
+    if (!url) { $("calMsg").innerHTML = '<span class="err">Paste the link first.</span>'; return; }
+    post("/api/calendar/add", { url: url }).then(function () {
+      $("calUrl").value = "";
+      $("calMsg").innerHTML = '<span class="ok">Added. Checking it now…</span>';
+      setTimeout(refresh, 4000); refresh();
+    }).catch(function (e) { $("calMsg").innerHTML = '<span class="err">' + esc(e.message) + '</span>'; });
+  };
+  $("calSync").onclick = function () {
+    post("/api/calendar/refresh", {}).then(function () { $("calMsg").innerHTML = '<span class="ok">Checking…</span>'; setTimeout(refresh, 4000); });
+  };
+  $("remAdd").onclick = function () {
+    $("remMsg").textContent = "";
+    post("/api/reminder/add", { text: $("remText").value, when: $("remWhen").value, repeat: $("remRepeat").value })
+      .then(function () { $("remText").value = ""; $("remWhen").value = ""; $("remRepeat").value = "none"; $("remMsg").innerHTML = '<span class="ok">Added to the TV.</span>'; refresh(); })
+      .catch(function (e) { $("remMsg").innerHTML = '<span class="err">' + esc(e.message) + '</span>'; });
+  };
 
   function refresh() { return api("/api/state").then(showApp); }
 
@@ -156,7 +261,7 @@
   });
 
   $("save").onclick = function () {
-    var body = { name: $("name").value, seconds: parseInt($("seconds").value, 10) || 10, idle: parseInt($("idle").value, 10) || 0 };
+    var body = { name: $("name").value, seconds: parseInt($("seconds").value, 10) || 10, idle: parseInt($("idle").value, 10) || 0, calDays: parseInt($("calDays").value, 10) || 3 };
     $("saveMsg").textContent = "";
     api("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function () { $("saveMsg").innerHTML = '<span class="ok">Saved. The TV updates right away.</span>'; refresh(); })
