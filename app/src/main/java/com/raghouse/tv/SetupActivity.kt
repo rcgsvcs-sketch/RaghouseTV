@@ -24,6 +24,8 @@ class SetupActivity : Activity() {
     private lateinit var addressText: TextView
     private lateinit var photoCount: TextView
     private lateinit var qr: ImageView
+    private lateinit var pinText: TextView
+    private lateinit var phonesText: TextView
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -55,11 +57,26 @@ class SetupActivity : Activity() {
         val qrText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), 0, 0, 0) }
         addressText = text("", 20f, bold = true)
         qrText.addView(addressText)
-        qrText.addView(text("PIN:  ${Prefs.pin}", 26f, bold = true, color = ACCENT).apply { setPadding(0, dp(10), 0, 0) })
+        pinText = text("", 26f, bold = true, color = ACCENT).apply { setPadding(0, dp(10), 0, 0) }
+        qrText.addView(pinText)
         photoCount = text("", 14f, color = SOFT).apply { setPadding(0, dp(10), 0, 0) }
         qrText.addView(photoCount)
+        phonesText = text("", 14f, color = SOFT).apply { setPadding(0, dp(4), 0, 0) }
+        qrText.addView(phonesText)
         qrRow.addView(qrText)
         left.addView(qrRow)
+        val secRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(14), 0, 0) }
+        secRow.addView(button("New PIN") {
+            Sessions.newPin()
+            SecurityLog.add("TV PIN changed on the TV; all phones signed out")
+            onResume()
+        })
+        secRow.addView(button("Sign out all phones") {
+            Sessions.endAll()
+            SecurityLog.add("All phones signed out from the TV")
+            onResume()
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) })
+        left.addView(secRow)
 
         // Right: Home button takeover
         val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -88,6 +105,9 @@ class SetupActivity : Activity() {
             addressText.text = url
             qr.setImageBitmap(makeQr(url))
         }
+        pinText.text = "PIN:  ${Prefs.pin}"
+        val phones = Sessions.count()
+        phonesText.text = if (phones == 0) "No phones signed in." else "$phones phone${if (phones == 1) "" else "s"} signed in."
         val n = PhotoStore.list().size
         photoCount.text = if (n == 0) "No family photos yet, so sample photos are showing." else "$n family photo${if (n == 1) "" else "s"} on the TV."
 
@@ -106,6 +126,8 @@ class SetupActivity : Activity() {
     }
 
     private fun openAccessibilitySettings() {
+        // Only a parent can reach this screen while the kids lock is on
+        Prefs.SETTINGS_PKGS.forEach { Prefs.unlock(it, 10) }
         try {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         } catch (_: Exception) {

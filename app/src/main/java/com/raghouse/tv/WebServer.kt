@@ -15,16 +15,28 @@ import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.URLDecoder
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
  * A small web page the TV serves on your home Wi-Fi, so you can add photos
- * and change settings from your phone. Every change needs the PIN shown on the TV.
+ * and change settings from your phone.
+ *
+ * Security:
+ * - Phones sign in once with the TV's PIN and then use a random token in a
+ *   cookie that page scripts can't read. The PIN is never stored on the phone.
+ * - Wrong PINs lock that phone out (see LoginGuard).
+ * - Only requests addressed to this TV's own address are answered, and every
+ *   change must come from the page itself. That blocks other websites (cross-site
+ *   requests and "DNS rebinding") from using your browser to reach the TV.
+ * - Kids-lock changes also need the parent PIN.
  */
 class WebServer(private val ctx: Context) {
-    private val pool = Executors.newFixedThreadPool(4)
+    // At most 4 requests at a time, 32 waiting; anything more is turned away
+    private val pool = ThreadPoolExecutor(4, 4, 30, TimeUnit.SECONDS, ArrayBlockingQueue(32))
     @Volatile private var running = false
 
     fun start() {
@@ -38,7 +50,11 @@ class WebServer(private val ctx: Context) {
                         ss.bind(InetSocketAddress(Prefs.PORT))
                         while (running) {
                             val s = ss.accept()
-                            pool.execute { handle(s) }
+                            try {
+                                pool.execute { handle(s) }
+                            } catch (_: RejectedExecutionException) {
+                                try { s.close() } catch (_: Exception) {}
+                            }
                         }
                     }
                 } catch (e: Exception) {
@@ -51,7 +67,8 @@ class WebServer(private val ctx: Context) {
 
     private fun handle(sock: Socket) {
         sock.use { s ->
-            s.soTimeout = 60_000
+            s.soTimeout = 30_000
+            val client = s.inetAddress?.hostAddress ?: "unknown"
             val input = BufferedInputStream(s.getInputStream())
             val out = BufferedOutputStream(s.getOutputStream())
             try {
@@ -67,28 +84,98 @@ class WebServer(private val ctx: Context) {
                     if (i > 0) headers[l.substring(0, i).trim().lowercase()] = l.substring(i + 1).trim()
                 }
                 val path = target.substringBefore('?')
-                val query = parseQuery(target.substringAfter('?', ""))
                 val length = headers["content-length"]?.toLongOrNull() ?: 0L
-                val pinOk = (headers["x-pin"] ?: query["pin"]) == Prefs.pin
-                route(method, path, length, pinOk, input, out)
-            } catch (e: Exception) {
-                Log.w(TAG, "request failed", e)
-                try {
-                    sendJson(out, 500, JSONObject().put("error", e.message ?: "Something went wrong"))
-                } catch (_: Exception) {
+
+                // Only answer requests addressed to this TV (blocks DNS rebinding)
+                if (!hostAllowed(headers["host"])) {
+                    send(out, 403, "text/plain", "Forbidden".toByteArray())
+                    return
                 }
+                // Changes must come from this page, not from another website
+                if (method != "GET" && path.startsWith("/api/")) {
+                    val origin = headers["origin"]
+                    if (origin != null && origin != "http://" + headers["host"]) {
+                        send(out, 403, "text/plain", "Forbidden".toByteArray())
+                        return
+                    }
+                    if (headers["x-requested-with"] != "RagHouse") {
+                        send(out, 403, "text/plain", "Forbidden".toByteArray())
+                        return
+                    }
+                }
+                val token = cookie(headers["cookie"], "rh_session")
+                val signedIn = Sessions.valid(token)
+                route(method, path, length, signedIn, token, client, input, out)
+            } catch (e: IllegalArgumentException) {
+                // Our own friendly messages ("Type a message first.")
+                safeError(out, 400, e.message)
+            } catch (e: IllegalStateException) {
+                safeError(out, 400, e.message)
+            } catch (e: Exception) {
+                // Never show internal details to the browser
+                Log.w(TAG, "request failed", e)
+                safeError(out, 500, "Something went wrong. Try again.")
             }
             try { out.flush() } catch (_: Exception) {}
         }
     }
 
-    private fun route(method: String, path: String, length: Long, pinOk: Boolean, input: InputStream, out: OutputStream) {
+    private fun safeError(out: OutputStream, code: Int, msg: String?) {
+        try {
+            sendJson(out, code, JSONObject().put("error", msg ?: "Something went wrong."))
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun hostAllowed(host: String?): Boolean {
+        if (host == null) return false
+        val h = host.lowercase()
+        val ip = Prefs.localIp()
+        return h == "$ip:${Prefs.PORT}" || h == "localhost:${Prefs.PORT}" || h == "127.0.0.1:${Prefs.PORT}"
+    }
+
+    private fun cookie(header: String?, name: String): String? =
+        header?.split(";")?.map { it.trim() }?.firstOrNull { it.startsWith("$name=") }?.substringAfter("=")
+
+    private fun route(
+        method: String, path: String, length: Long, signedIn: Boolean, token: String?,
+        client: String, input: InputStream, out: OutputStream,
+    ) {
         when {
             method == "GET" && (path == "/" || path == "/index.html") ->
-                send(out, 200, "text/html; charset=utf-8", ctx.assets.open("index.html").use { it.readBytes() })
+                send(out, 200, "text/html; charset=utf-8", ctx.assets.open("index.html").use { it.readBytes() }, page = true)
 
-            (path.startsWith("/api/") || path.startsWith("/photo/")) && !pinOk ->
-                sendJson(out, 401, JSONObject().put("error", "Wrong PIN. Use the PIN shown on the TV's setup screen."))
+            method == "POST" && path == "/api/login" -> {
+                val wait = LoginGuard.waitFor(client)
+                if (wait > 0) {
+                    sendJson(out, 429, JSONObject().put("error", "Too many wrong tries. Try again in ${wait / 60_000 + 1} minute(s)."))
+                    return
+                }
+                val j = readJson(input, length)
+                if (!sameSecret(j.optString("pin").trim(), Prefs.pin)) {
+                    LoginGuard.failed(client, "TV PIN")
+                    sendJson(out, 401, JSONObject().put("error", "That PIN didn't match. Check the TV's Photos & setup screen."))
+                    return
+                }
+                LoginGuard.succeeded(client)
+                val newToken = Sessions.create()
+                SecurityLog.add("Phone signed in from $client")
+                send(
+                    out, 200, "application/json; charset=utf-8", JSONObject().put("ok", true).toString().toByteArray(),
+                    extraHeaders = "Set-Cookie: rh_session=$newToken; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict\r\n",
+                )
+            }
+
+            method == "POST" && path == "/api/logout" -> {
+                Sessions.end(token)
+                send(
+                    out, 200, "application/json; charset=utf-8", "{\"ok\":true}".toByteArray(),
+                    extraHeaders = "Set-Cookie: rh_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict\r\n",
+                )
+            }
+
+            (path.startsWith("/api/") || path.startsWith("/photo/")) && !signedIn ->
+                sendJson(out, 401, JSONObject().put("error", "Please sign in with the TV's PIN."))
 
             method == "GET" && path == "/api/state" -> {
                 val photos = JSONArray()
@@ -106,6 +193,7 @@ class WebServer(private val ctx: Context) {
                         .put("locks", locksJson())
                         .put("weather", weatherJson())
                         .put("night", JSONObject().put("on", Prefs.nightOn).put("start", Prefs.nightStart).put("end", Prefs.nightEnd))
+                        .put("security", securityJson())
                 )
             }
 
@@ -197,10 +285,17 @@ class WebServer(private val ctx: Context) {
             // Kids lock: every change needs the parent PIN
             path.startsWith("/api/locks/") && method == "POST" -> {
                 val j = readJson(input, length)
-                if (j.optString("parentPin") != Prefs.parentPin) {
+                val wait = LoginGuard.waitFor(client)
+                if (wait > 0) {
+                    sendJson(out, 429, JSONObject().put("error", "Too many wrong tries. Try again in ${wait / 60_000 + 1} minute(s)."))
+                    return
+                }
+                if (!sameSecret(j.optString("parentPin").trim(), Prefs.parentPin)) {
+                    LoginGuard.failed(client, "parent PIN")
                     sendJson(out, 403, JSONObject().put("error", "Wrong parent PIN."))
                     return
                 }
+                LoginGuard.succeeded(client)
                 when (path) {
                     "/api/locks/save" -> {
                         val arr = j.optJSONArray("locked") ?: JSONArray()
@@ -211,7 +306,9 @@ class WebServer(private val ctx: Context) {
                         val newPin = j.optString("newParentPin").filter { it.isDigit() }
                         if (newPin.isNotEmpty()) {
                             if (newPin.length < 4) throw IllegalArgumentException("The new parent PIN needs at least 4 digits.")
+                            if (newPin == Prefs.pin) throw IllegalArgumentException("Pick a parent PIN that's different from the TV's PIN.")
                             Prefs.parentPin = newPin
+                            SecurityLog.add("Parent PIN changed from $client")
                         }
                     }
                     "/api/locks/unlock-all" -> Prefs.allUnlockedUntil = System.currentTimeMillis() + j.optInt("minutes", 60).coerceIn(5, 600) * 60_000L
@@ -221,6 +318,22 @@ class WebServer(private val ctx: Context) {
                         return
                     }
                 }
+                sendJson(out, 200, JSONObject().put("ok", true))
+            }
+
+            method == "POST" && path == "/api/security/scan" -> {
+                NetworkAudit.scanNow()
+                sendJson(out, 200, JSONObject().put("ok", true))
+            }
+
+            method == "POST" && path == "/api/security/known" -> {
+                NetworkAudit.markAllKnown()
+                sendJson(out, 200, JSONObject().put("ok", true))
+            }
+
+            method == "POST" && path == "/api/security/signout-all" -> {
+                Sessions.endAll()
+                SecurityLog.add("All phones signed out from $client")
                 sendJson(out, 200, JSONObject().put("ok", true))
             }
 
@@ -256,6 +369,29 @@ class WebServer(private val ctx: Context) {
             )
         }
         return arr
+    }
+
+    private fun securityJson(): JSONObject {
+        val f = JSONArray()
+        NetworkAudit.findings().forEach {
+            f.put(JSONObject().put("level", it.level).put("title", it.title).put("advice", it.advice))
+        }
+        val d = JSONArray()
+        NetworkAudit.devices().forEach {
+            d.put(
+                JSONObject().put("ip", it.ip).put("name", it.name ?: "").put("new", it.isNew)
+                    .put("router", it.isRouter).put("tv", it.isThisTv)
+                    .put("ports", JSONArray(it.ports.map { p -> NetworkAudit.describePort(p) }))
+            )
+        }
+        val ev = JSONArray()
+        SecurityLog.recent(15).forEach { ev.put(JSONObject().put("time", it.time).put("text", it.text)) }
+        return JSONObject()
+            .put("running", NetworkAudit.running)
+            .put("progress", NetworkAudit.progress)
+            .put("last", NetworkAudit.lastScan())
+            .put("findings", f).put("devices", d).put("events", ev)
+            .put("phones", Sessions.count())
     }
 
     private fun messagesJson(): JSONArray {
@@ -337,31 +473,36 @@ class WebServer(private val ctx: Context) {
         }
     }
 
-    private fun parseQuery(q: String): Map<String, String> =
-        q.split("&").filter { it.contains("=") }.associate {
-            val k = it.substringBefore("=")
-            val v = it.substringAfter("=")
-            URLDecoder.decode(k, "UTF-8") to URLDecoder.decode(v, "UTF-8")
-        }
-
     private fun sendJson(out: OutputStream, code: Int, body: JSONObject) =
         send(out, code, "application/json; charset=utf-8", body.toString().toByteArray())
 
-    private fun send(out: OutputStream, code: Int, type: String, body: ByteArray, cache: Boolean = false) {
+    private fun send(
+        out: OutputStream, code: Int, type: String, body: ByteArray,
+        cache: Boolean = false, page: Boolean = false, extraHeaders: String = "",
+    ) {
         val reason = when (code) {
             200 -> "OK"
+            400 -> "Bad Request"
             401 -> "Unauthorized"
             403 -> "Forbidden"
             404 -> "Not Found"
             413 -> "Payload Too Large"
+            429 -> "Too Many Requests"
             else -> "Error"
         }
         val head = StringBuilder()
             .append("HTTP/1.1 ").append(code).append(' ').append(reason).append("\r\n")
             .append("Content-Type: ").append(type).append("\r\n")
             .append("Content-Length: ").append(body.size).append("\r\n")
-            .append("Cache-Control: ").append(if (cache) "max-age=86400" else "no-store").append("\r\n")
-            .append("Connection: close\r\n\r\n")
+            .append("Cache-Control: ").append(if (cache) "private, max-age=86400" else "no-store").append("\r\n")
+            .append("X-Content-Type-Options: nosniff\r\n")
+            .append("Referrer-Policy: no-referrer\r\n")
+        if (page) {
+            head.append("Content-Security-Policy: default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; ")
+                .append("script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n")
+                .append("X-Frame-Options: DENY\r\n")
+        }
+        head.append(extraHeaders).append("Connection: close\r\n\r\n")
         out.write(head.toString().toByteArray())
         out.write(body)
         out.flush()

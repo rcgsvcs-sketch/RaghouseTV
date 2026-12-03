@@ -12,6 +12,8 @@ This app replaces the regular home screen on your stick with one styled like the
 - **Kids math lock:** locked apps ask math questions first. A parent PIN skips them.
 - **Weather** in the corner, with **storm warnings** for your area in a red bar.
 - **Night mode** dims the screen on a schedule and shows a big clock.
+- **Network check** finds the devices on your Wi-Fi, flags risky settings and new devices, and checks itself nightly.
+- **Locked down:** the phone page needs a 6-digit PIN with lockouts after wrong tries. See SECURITY.md for the full audit.
 - Scrolls your **Google Calendar** events and your own reminders across the top of the screen, with a pop-up 15 minutes before each event.
 - Has tiles for the TV's Settings and for the regular Google TV home screen, so you're never locked out.
 
@@ -54,7 +56,7 @@ adb shell appops set com.raghouse.tv ACCESS_RESTRICTED_SETTINGS allow
 
 1. Make sure the phone is on the same Wi‑Fi as the TV.
 2. Open the **Photos & setup** tile on the TV. Scan the QR code with the phone camera, or type the address shown, for example `http://192.168.1.23:8080`.
-3. Enter the **PIN** shown on the TV.
+3. Enter the **PIN** shown on the TV. You only need it once per phone.
 4. Tap **Choose photos** and pick as many as you like. They show up on the TV right away.
 
 On that same page you can remove photos, change the name in the greeting, set how long each photo stays on screen, and choose when the menu hides.
@@ -112,6 +114,18 @@ From 10 PM to 6 AM by default (change it under **Night mode** on the phone page)
 - The photos change 3 times slower.
 
 Press any button to bring the menu back. It stays a little dimmed.
+
+## 10. Network check and security
+
+Open the **Network check** tile (it has a shield on it), or the **Security & network check** section on the phone page.
+- **Check now** scans your Wi-Fi in about a minute. It lists every device it finds, with any risky open services. Examples: "Android debugging (ADB) is open over Wi-Fi", "UPnP is on in your router", "Your Wi-Fi has no password".
+- Problems are color-coded red, orange, yellow or green, and each one says what to do in plain words.
+- **New devices:** the first check learns what's normal. After that, any new device is flagged and you get a pop-up on the TV. Tap **Mark all devices as known** once you recognize them.
+- It checks by itself every night around 3 AM. When problems turn up, the tile shows a count, like "Network check (2)".
+- **Signing in from phones:** the phone page asks for the TV's PIN once, and then that phone stays signed in for 30 days. On the TV's Photos & setup screen, **New PIN** changes the PIN and signs everyone out, and **Sign out all phones** does just that. After 5 wrong PINs a phone is locked out for a while.
+- While the kids lock is on, Settings and the Play Store need the parent PIN too, so the lock can't be switched off or Rag House removed.
+
+Only scan networks you own. Full details are in **SECURITY.md**.
 
 ---
 

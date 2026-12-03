@@ -47,18 +47,24 @@
   .apps input { width:18px; height:18px; accent-color:var(--accent); }
   .switch { display:flex; gap:10px; align-items:center; color:var(--text); margin-top:12px; }
   .switch input { width:20px; height:20px; accent-color:var(--accent); }
+  .lvl { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:10px; flex:none; margin-top:7px; }
+  .lvl.high { background:#FF5C5C; } .lvl.medium { background:#FFA14A; } .lvl.low { background:#E8D35A; } .lvl.ok { background:#7EE08A; }
+  .finding { display:flex; align-items:flex-start; padding:10px 0; border-top:1px solid var(--line); }
+  .finding:first-child { border-top:0; }
+  .tag { font-size:12px; padding:2px 7px; border-radius:6px; background:#262E44; color:var(--soft); margin-left:6px; }
+  .tag.new { background:#7a4a12; color:#fff; }
   .alert { background:#5a1515; border:1px solid #a33; color:#fff; padding:10px 12px; border-radius:10px; margin-top:10px; }
 </style>
 </head>
 <body>
 <main>
   <h1>Rag <span>House</span></h1>
-  <p class="sub">Add photos to the TV and change its settings from here.</p>
+  <p class="sub">Add photos to the TV and change its settings from here. <button id="signOut" class="ghost" style="padding:6px 12px;font-size:13px;margin-left:6px">Sign out</button></p>
 
   <section id="pinBox">
     <h2>Enter the TV's PIN</h2>
     <p class="sub" style="margin:0 0 10px">It's on the TV: open the <b>Photos &amp; setup</b> tile.</p>
-    <input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" autocomplete="off">
+    <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN from the TV" autocomplete="off">
     <p id="pinMsg" class="err"></p>
     <button id="pinGo">Continue</button>
   </section>
@@ -165,6 +171,20 @@
     </section>
 
     <section>
+      <h2>🛡 Security &amp; network check</h2>
+      <p id="secStatus" class="sub" style="margin:0"></p>
+      <p style="margin-top:12px"><button id="secScan">Check my network now</button>
+        <button id="secKnown" class="ghost">Mark all devices as known</button>
+        <button id="secSignout" class="ghost">Sign out all phones</button></p>
+      <p id="secMsg"></p>
+      <h3 style="font-size:16px;margin:16px 0 4px">What we found</h3>
+      <div id="secFindings"></div>
+      <details style="margin-top:14px"><summary id="secDevSum">Devices on your Wi-Fi</summary><div id="secDevices"></div></details>
+      <details style="margin-top:10px"><summary>Recent security events</summary><ul id="secEvents" class="list"></ul></details>
+      <p class="sub" style="margin:12px 0 0;font-size:13px">Rag House only checks your own home network and doesn't change anything on other devices. It also checks by itself every night around 3 AM.</p>
+    </section>
+
+    <section>
       <h2>Settings</h2>
       <div class="row">
         <div><label for="name">Name in the greeting</label><input id="name" type="text" maxlength="40" placeholder="e.g. Zboy"></div>
@@ -179,13 +199,15 @@
 
 <script>
 (function () {
-  var pin = "";
-  try { pin = localStorage.getItem("fh_pin") || ""; } catch (e) {}
+  // The PIN is only sent once to sign in. After that the TV gives this phone a
+  // sign-in cookie that scripts can't read, and the PIN is never stored here.
+  try { localStorage.removeItem("fh_pin"); } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
 
   function api(path, opts) {
     opts = opts || {};
-    opts.headers = Object.assign({ "X-Pin": pin }, opts.headers || {});
+    opts.headers = Object.assign({ "X-Requested-With": "RagHouse" }, opts.headers || {});
+    opts.credentials = "same-origin";
     return fetch(path, opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (!r.ok) { var e = new Error(j.error || ("Error " + r.status)); e.status = r.status; throw e; }
@@ -207,6 +229,7 @@
     drawMsgs(state.messages || []);
     drawLocks(state.locks || {});
     drawWeather(state.weather || {});
+    drawSecurity(state.security || {});
     var n = state.night || {};
     $("nightOn").checked = !!n.on; $("nightStart").value = n.start || "22:00"; $("nightEnd").value = n.end || "06:00";
   }
@@ -225,7 +248,7 @@
       var img = document.createElement("img");
       img.loading = "lazy";
       img.alt = "Family photo";
-      img.src = "/photo/" + encodeURIComponent(name) + "?pin=" + encodeURIComponent(pin);
+      img.src = "/photo/" + encodeURIComponent(name);
       var b = document.createElement("button");
       b.textContent = "Remove";
       b.onclick = function () {
@@ -346,6 +369,41 @@
       .catch(function (e) { $("nightMsg").innerHTML = '<span class="err">' + esc(e.message) + "</span>"; });
   };
 
+  var secTimer = null;
+  function drawSecurity(sec) {
+    var st = sec.running ? "Checking your network… " + (sec.progress || 0) + "%" :
+      (sec.last ? "Last checked " + fmtTime(sec.last) : "Not checked yet.");
+    $("secStatus").textContent = st + " · " + (sec.phones || 0) + " phone(s) signed in";
+    $("secScan").disabled = !!sec.running;
+    $("secFindings").innerHTML = (sec.findings || []).map(function (f) {
+      return '<div class="finding"><span class="lvl ' + esc(f.level) + '"></span><div><b>' + esc(f.title) + '</b><div class="meta">' + esc(f.advice) + "</div></div></div>";
+    }).join("") || '<p class="meta">Run a check to see results.</p>';
+    var devs = sec.devices || [];
+    $("secDevSum").textContent = "Devices on your Wi-Fi (" + devs.length + ")";
+    $("secDevices").innerHTML = devs.map(function (d) {
+      var tags = (d.tv ? '<span class="tag">this TV</span>' : "") + (d.router ? '<span class="tag">router</span>' : "") + (d.new ? '<span class="tag new">NEW</span>' : "");
+      return '<div class="finding"><div><b>' + esc(d.name || "Unknown device") + "</b> " + tags + '<div class="meta">' + esc(d.ip) +
+        (d.ports && d.ports.length ? " · open: " + esc(d.ports.join(", ")) : "") + "</div></div></div>";
+    }).join("");
+    $("secEvents").innerHTML = (sec.events || []).map(function (e) {
+      return '<li><div>' + esc(e.text) + '<div class="meta">' + esc(fmtTime(e.time)) + "</div></div></li>";
+    }).join("");
+    clearTimeout(secTimer);
+    if (sec.running) secTimer = setTimeout(refresh, 3000);
+  }
+  $("secScan").onclick = function () {
+    post("/api/security/scan", {}).then(function () { $("secMsg").innerHTML = '<span class="ok">Started. This takes about a minute.</span>'; setTimeout(refresh, 1500); })
+      .catch(function (e) { $("secMsg").innerHTML = '<span class="err">' + esc(e.message) + "</span>"; });
+  };
+  $("secKnown").onclick = function () {
+    post("/api/security/known", {}).then(function () { $("secMsg").innerHTML = '<span class="ok">Saved. Only new devices will be flagged from now on.</span>'; refresh(); })
+      .catch(function (e) { $("secMsg").innerHTML = '<span class="err">' + esc(e.message) + "</span>"; });
+  };
+  $("secSignout").onclick = function () {
+    if (!confirm("Sign out every phone, including this one?")) return;
+    post("/api/security/signout-all", {}).then(showSignIn, showSignIn);
+  };
+
   function post(path, body) {
     return api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   }
@@ -373,12 +431,19 @@
   function refresh() { return api("/api/state").then(showApp); }
 
   function tryPin() {
-    pin = $("pin").value.trim();
+    var typed = $("pin").value.trim();
     $("pinMsg").textContent = "";
-    refresh().then(function () {
-      try { localStorage.setItem("fh_pin", pin); } catch (e) {}
-    }).catch(function (e) { $("pinMsg").textContent = e.status === 401 ? "That PIN didn't match. Check the TV." : e.message; });
+    api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: typed }) })
+      .then(function () { $("pin").value = ""; return refresh(); })
+      .catch(function (e) { $("pinMsg").textContent = e.message; });
   }
+  function showSignIn() {
+    $("app").classList.add("hidden");
+    $("pinBox").classList.remove("hidden");
+  }
+  $("signOut").onclick = function () {
+    api("/api/logout", { method: "POST" }).then(showSignIn, showSignIn);
+  };
   $("pinGo").onclick = tryPin;
   $("pin").addEventListener("keydown", function (e) { if (e.key === "Enter") tryPin(); });
 
@@ -406,10 +471,11 @@
     $("saveMsg").textContent = "";
     api("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function () { $("saveMsg").innerHTML = '<span class="ok">Saved. The TV updates right away.</span>'; refresh(); })
-      .catch(function (e) { $("saveMsg").innerHTML = '<span class="err">' + e.message + '</span>'; });
+      .catch(function (e) { $("saveMsg").innerHTML = '<span class="err">' + esc(e.message) + '</span>'; });
   };
 
-  if (pin) { refresh().catch(function () { pin = ""; }); }
+  // Already signed in on this phone? Go straight in.
+  refresh().catch(function (e) { if (e.status === 401) showSignIn(); });
 })();
 </script>
 </body>

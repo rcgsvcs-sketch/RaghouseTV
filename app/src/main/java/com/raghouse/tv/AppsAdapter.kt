@@ -12,7 +12,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
-enum class TileKind { APP, SETUP, SETTINGS, STOCK_HOME }
+enum class TileKind { APP, SETUP, SECURITY, SETTINGS, STOCK_HOME }
 
 data class AppEntry(
     val id: String,

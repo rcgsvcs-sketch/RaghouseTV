@@ -69,6 +69,10 @@ object PhotoStore {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(src.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        // Refuse "image bombs": files that claim to be enormous to run the TV out of memory
+        if (bounds.outWidth > 16_000 || bounds.outHeight > 16_000 ||
+            bounds.outWidth.toLong() * bounds.outHeight > 150_000_000L
+        ) throw IllegalArgumentException("That photo is too large for the TV.")
 
         val rotation = try {
             ExifInterface(src.path).rotationDegrees

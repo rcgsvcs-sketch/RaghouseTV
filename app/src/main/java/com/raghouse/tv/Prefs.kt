@@ -28,11 +28,30 @@ object Prefs {
 
     const val PORT = 8080
 
+    /** Settings and app-store screens; while the kids lock is on, these need the parent PIN. */
+    val SETTINGS_PKGS = setOf(
+        "com.android.tv.settings",          // Android / Google TV Settings
+        "com.android.settings",
+        "com.google.android.tv.settings",
+        "com.android.vending",              // Play Store (installing and removing apps)
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+    )
+
+    /** True when this Settings/Play Store screen needs the parent PIN right now. */
+    fun needsParent(pkg: String): Boolean {
+        if (lockedApps.isEmpty() || pkg !in SETTINGS_PKGS) return false
+        if (System.currentTimeMillis() < allUnlockedUntil) return false
+        return System.currentTimeMillis() >= sp.getLong("unlocked:$pkg", 0L)
+    }
+
     fun init(ctx: Context) {
         if (::sp.isInitialized) return
         sp = ctx.applicationContext.getSharedPreferences("raghouse", Context.MODE_PRIVATE)
         if (!sp.contains("pin")) {
-            sp.edit().putString("pin", String.format("%04d", Random.nextInt(10000))).apply()
+            // 6 digits from a secure random source
+            val pin = String.format("%06d", java.security.SecureRandom().nextInt(1_000_000))
+            sp.edit().putString("pin", pin).apply()
         }
     }
 
@@ -56,7 +75,9 @@ object Prefs {
         get() = sp.getInt("calDays", 3)
         set(v) = sp.edit().putInt("calDays", v.coerceIn(1, 14)).apply()
 
-    val pin: String get() = sp.getString("pin", "0000") ?: "0000"
+    val pin: String get() = sp.getString("pin", "") ?: ""
+
+    fun setPin(p: String) = sp.edit().putString("pin", p).apply()
 
     // ---------------- Kids math lock ----------------
 

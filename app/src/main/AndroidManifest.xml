@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Network check: read the Wi-Fi security type and listen for device announcements -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -52,6 +55,10 @@
 
         <activity
             android:name=".SetupActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".SecurityActivity"
             android:exported="false" />
 
         <activity

@@ -30,6 +30,22 @@ class HomeWatchService : AccessibilityService() {
             return
         }
 
+        // With the kids lock on, Settings and the Play Store need the parent PIN,
+        // so the lock can't be turned off or Rag House removed from there
+        if (Prefs.needsParent(pkg)) {
+            if (pkg == lastGatePkg && now - lastGate < 3000) return
+            lastGate = now
+            lastGatePkg = pkg
+            open(
+                Intent(this, MathActivity::class.java)
+                    .putExtra(MathActivity.EXTRA_TARGET, pkg)
+                    .putExtra(MathActivity.EXTRA_LABEL, "Settings")
+                    .putExtra(MathActivity.EXTRA_PARENT_ONLY, true)
+                    .putExtra(MathActivity.EXTRA_FROM_WATCH, true)
+            )
+            return
+        }
+
         if (Prefs.isLocked(pkg)) {
             if (pkg == lastGatePkg && now - lastGate < 3000) return
             lastGate = now

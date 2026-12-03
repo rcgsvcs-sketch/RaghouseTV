@@ -202,10 +202,17 @@ class MathActivity : Activity() {
         when (k) {
             "Clear" -> pinTyped = ""
             "OK" -> {
-                if (pinTyped == Prefs.parentPin) {
+                val wait = LoginGuard.waitFor(TV_PAD)
+                if (wait > 0) {
+                    pinTyped = ""
+                    progress.setTextColor(BAD)
+                    progress.text = "Too many wrong tries. Wait ${wait / 60_000 + 1} minute(s)."
+                } else if (sameSecret(pinTyped, Prefs.parentPin)) {
+                    LoginGuard.succeeded(TV_PAD)
                     done()
                 } else {
                     pinTyped = ""
+                    LoginGuard.failed(TV_PAD, "parent PIN on the TV")
                     progress.setTextColor(BAD)
                     progress.text = "That PIN isn't right"
                     handler.postDelayed({ progress.setTextColor(ACCENT) }, 1500)
@@ -221,11 +228,17 @@ class MathActivity : Activity() {
     private fun done() {
         when (target) {
             TARGET_SETTINGS -> {
+                // A parent opened Settings: don't ask again for 10 minutes
+                Prefs.SETTINGS_PKGS.forEach { Prefs.unlock(it, 10) }
                 try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
                 finish(); return
             }
             TARGET_SETUP -> {
                 startActivity(Intent(this, SetupActivity::class.java))
+                finish(); return
+            }
+            TARGET_SECURITY -> {
+                startActivity(Intent(this, SecurityActivity::class.java))
                 finish(); return
             }
             TARGET_STOCK -> {
@@ -240,7 +253,7 @@ class MathActivity : Activity() {
                 finish(); return
             }
         }
-        Prefs.unlock(target)
+        Prefs.unlock(target, if (parentOnly) 10 else Prefs.unlockMinutes)
         val launch = packageManager.getLeanbackLaunchIntentForPackage(target) ?: packageManager.getLaunchIntentForPackage(target)
         if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
@@ -316,6 +329,8 @@ class MathActivity : Activity() {
         const val TARGET_SETTINGS = "tile:settings"
         const val TARGET_SETUP = "tile:setup"
         const val TARGET_STOCK = "tile:stock"
+        const val TARGET_SECURITY = "tile:security"
+        private const val TV_PAD = "the TV remote"
         private val ACCENT = Color.parseColor("#F5B942")
         private val GOOD = Color.parseColor("#7EE08A")
         private val BAD = Color.parseColor("#FF7A7A")

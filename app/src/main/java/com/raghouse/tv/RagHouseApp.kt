@@ -10,6 +10,7 @@ class RagHouseApp : Application() {
         CalendarStore.init(this)
         MessageBoard.init(this)
         WeatherStore.start()
+        NetworkAudit.init(this)
         WebServer(this).start()
     }
 }

@@ -76,7 +76,10 @@ object CalendarStore {
     fun addCalendar(raw: String): CalSource {
         var url = raw.trim()
         if (url.startsWith("webcal://", ignoreCase = true)) url = "https://" + url.substring(9)
-        require(url.startsWith("https://") || url.startsWith("http://")) { "That doesn't look like a calendar link. It should start with https://" }
+        // https only: keeps the secret link private on the way to the TV, and stops the
+        // TV from being pointed at other devices on your network
+        require(url.startsWith("https://", ignoreCase = true)) { "That doesn't look like a calendar link. It should start with https://" }
+        require(url.length < 2000) { "That link is too long." }
         require(calendars().none { it.url == url }) { "That calendar is already added." }
         val src = CalSource(UUID.randomUUID().toString().take(8), url)
         val arr = JSONArray(Prefs.prefs.getString("calendars", "[]"))

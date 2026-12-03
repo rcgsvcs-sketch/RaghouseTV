@@ -105,6 +105,8 @@ class MainActivity : Activity() {
 
     private val weatherChanged: () -> Unit = { updateWeather(); updateTicker() }
     private val messageArrived: (FamilyMessage) -> Unit = { showMessage(it) }
+    private val securityAlert: (String) -> Unit = { showToast("🛡  $it", 15_000) }
+    private val networkChanged: () -> Unit = { if (!NetworkAudit.running) loadApps() }
 
     private val calendarChanged: () -> Unit = { updateTicker() }
     private val photosChanged: () -> Unit = {
@@ -184,6 +186,8 @@ class MainActivity : Activity() {
         CalendarStore.addListener(calendarChanged)
         WeatherStore.addListener(weatherChanged)
         MessageBoard.addListener(messageArrived)
+        SecurityLog.addListener(securityAlert)
+        NetworkAudit.addListener(networkChanged)
         Prefs.prefs.registerOnSharedPreferenceChangeListener(prefsChanged)
 
         reloadPhotos()
@@ -195,6 +199,8 @@ class MainActivity : Activity() {
         CalendarStore.removeListener(calendarChanged)
         WeatherStore.removeListener(weatherChanged)
         MessageBoard.removeListener(messageArrived)
+        SecurityLog.removeListener(securityAlert)
+        NetworkAudit.removeListener(networkChanged)
         Prefs.prefs.unregisterOnSharedPreferenceChangeListener(prefsChanged)
         try { unregisterReceiver(packagesChanged) } catch (_: Exception) {}
         handler.removeCallbacksAndMessages(null)
@@ -557,12 +563,18 @@ class MainActivity : Activity() {
 
         val extras = mutableListOf(
             AppEntry("tile:setup", "Photos & setup", TileKind.SETUP, banner = getDrawable(R.drawable.tile_setup)),
+            AppEntry("tile:security", networkTileLabel(), TileKind.SECURITY, banner = getDrawable(R.drawable.tile_security)),
             AppEntry("tile:settings", "TV settings", TileKind.SETTINGS, banner = getDrawable(R.drawable.tile_settings)),
         )
         stockLauncher()?.let {
             extras.add(AppEntry("tile:stock", "Google TV home", TileKind.STOCK_HOME, banner = getDrawable(R.drawable.tile_home)))
         }
         return sorted + extras
+    }
+
+    private fun networkTileLabel(): String {
+        val problems = NetworkAudit.findings().count { it.level == "high" || it.level == "medium" }
+        return if (problems > 0) "Network check ($problems)" else "Network check"
     }
 
     private fun stockLauncher(): String? {
@@ -592,7 +604,7 @@ class MainActivity : Activity() {
                         startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                 }
-                TileKind.SETUP, TileKind.SETTINGS, TileKind.STOCK_HOME ->
+                TileKind.SETUP, TileKind.SECURITY, TileKind.SETTINGS, TileKind.STOCK_HOME ->
                     if (Prefs.anyLocks) {
                         // With the kids lock on, these need the parent PIN
                         startActivity(
@@ -615,6 +627,7 @@ class MainActivity : Activity() {
             when (item.kind) {
                 TileKind.APP -> {}
                 TileKind.SETUP -> startActivity(Intent(this, SetupActivity::class.java))
+                TileKind.SECURITY -> startActivity(Intent(this, SecurityActivity::class.java))
                 TileKind.SETTINGS -> startActivity(Intent(Settings.ACTION_SETTINGS))
                 TileKind.STOCK_HOME -> {
                     val pkg = stockLauncher() ?: return
