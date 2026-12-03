@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Home</title>
+<style>
+  :root { --bg:#0B0F1A; --card:#161C2B; --line:#262E44; --text:#F3F4F7; --soft:#A8AFC2; --accent:#F5B942; --bad:#FF7A7A; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:26px; margin:4px 0 2px; }
+  h1 span { color:var(--accent); }
+  .sub { color:var(--soft); margin:0 0 20px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:16px; }
+  h2 { font-size:18px; margin:0 0 12px; }
+  label { display:block; color:var(--soft); font-size:14px; margin:12px 0 6px; }
+  input[type=text], input[type=number], input[type=password] { width:100%; padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:#0F1422; color:var(--text); font-size:17px; }
+  button, .pick { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:13px 20px; border:0; border-radius:12px; background:var(--accent); color:#1A1406; font-weight:700; font-size:16px; cursor:pointer; }
+  button.ghost { background:#262E44; color:var(--text); }
+  button:disabled { opacity:.5; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:end; }
+  .row > div { flex:1 1 160px; }
+  input[type=file] { display:none; }
+  #progress { color:var(--soft); margin-top:10px; min-height:1.4em; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; margin-top:14px; }
+  .ph { position:relative; aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:#0F1422; }
+  .ph img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ph button { position:absolute; top:6px; right:6px; padding:6px 10px; font-size:13px; border-radius:8px; background:rgba(0,0,0,.65); color:#fff; }
+  .empty { color:var(--soft); }
+  .err { color:var(--bad); }
+  .ok { color:#7EE08A; }
+  #pinBox { max-width:360px; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Family <span>Home</span></h1>
+  <p class="sub">Add photos to the TV and change its settings from here.</p>
+
+  <section id="pinBox">
+    <h2>Enter the TV's PIN</h2>
+    <p class="sub" style="margin:0 0 10px">It's on the TV: open the <b>Photos &amp; setup</b> tile.</p>
+    <input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" autocomplete="off">
+    <p id="pinMsg" class="err"></p>
+    <button id="pinGo">Continue</button>
+  </section>
+
+  <div id="app" class="hidden">
+    <section>
+      <h2>Add photos</h2>
+      <label for="files" class="pick">＋ Choose photos</label>
+      <input id="files" type="file" accept="image/*" multiple>
+      <div id="progress"></div>
+    </section>
+
+    <section>
+      <h2>Photos on the TV <span id="count" style="color:var(--soft);font-weight:400"></span></h2>
+      <div id="grid" class="grid"></div>
+    </section>
+
+    <section>
+      <h2>Settings</h2>
+      <div class="row">
+        <div><label for="name">Name in the greeting</label><input id="name" type="text" maxlength="40" placeholder="e.g. Zboy"></div>
+        <div><label for="seconds">Seconds per photo</label><input id="seconds" type="number" min="3" max="300"></div>
+        <div><label for="idle">Hide menu after (seconds, 0 = never)</label><input id="idle" type="number" min="0" max="3600"></div>
+      </div>
+      <p style="margin-top:16px"><button id="save">Save settings</button> <span id="saveMsg"></span></p>
+    </section>
+  </div>
+</main>
+
+<script>
+(function () {
+  var pin = "";
+  try { pin = localStorage.getItem("fh_pin") || ""; } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ "X-Pin": pin }, opts.headers || {});
+    return fetch(path, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var e = new Error(j.error || ("Error " + r.status)); e.status = r.status; throw e; }
+        return j;
+      });
+    });
+  }
+
+  function showApp(state) {
+    $("pinBox").classList.add("hidden");
+    $("app").classList.remove("hidden");
+    $("name").value = state.name || "";
+    $("seconds").value = state.seconds;
+    $("idle").value = state.idle;
+    drawPhotos(state.photos || []);
+  }
+
+  function drawPhotos(list) {
+    var grid = $("grid");
+    grid.innerHTML = "";
+    $("count").textContent = list.length ? "(" + list.length + ")" : "";
+    if (!list.length) {
+      grid.innerHTML = '<p class="empty">No family photos yet. The TV is showing sample photos.</p>';
+      return;
+    }
+    list.slice().reverse().forEach(function (name) {
+      var d = document.createElement("div");
+      d.className = "ph";
+      var img = document.createElement("img");
+      img.loading = "lazy";
+      img.alt = "Family photo";
+      img.src = "/photo/" + encodeURIComponent(name) + "?pin=" + encodeURIComponent(pin);
+      var b = document.createElement("button");
+      b.textContent = "Remove";
+      b.onclick = function () {
+        if (!confirm("Remove this photo from the TV?")) return;
+        b.disabled = true;
+        api("/api/delete/" + encodeURIComponent(name), { method: "POST" }).then(refresh).catch(function (e) { alert(e.message); b.disabled = false; });
+      };
+      d.appendChild(img); d.appendChild(b); grid.appendChild(d);
+    });
+  }
+
+  function refresh() { return api("/api/state").then(showApp); }
+
+  function tryPin() {
+    pin = $("pin").value.trim();
+    $("pinMsg").textContent = "";
+    refresh().then(function () {
+      try { localStorage.setItem("fh_pin", pin); } catch (e) {}
+    }).catch(function (e) { $("pinMsg").textContent = e.status === 401 ? "That PIN didn't match. Check the TV." : e.message; });
+  }
+  $("pinGo").onclick = tryPin;
+  $("pin").addEventListener("keydown", function (e) { if (e.key === "Enter") tryPin(); });
+
+  $("files").addEventListener("change", function () {
+    var files = Array.prototype.slice.call(this.files || []);
+    this.value = "";
+    if (!files.length) return;
+    var done = 0, failed = 0, i = 0, prog = $("progress");
+    function next() {
+      if (i >= files.length) {
+        prog.innerHTML = '<span class="ok">Added ' + done + ' photo' + (done === 1 ? '' : 's') + '.</span>' + (failed ? ' <span class="err">' + failed + ' couldn’t be added.</span>' : '');
+        refresh();
+        return;
+      }
+      var f = files[i++];
+      prog.textContent = "Sending photo " + i + " of " + files.length + "…";
+      api("/api/upload", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f })
+        .then(function () { done++; }).catch(function () { failed++; }).then(next);
+    }
+    next();
+  });
+
+  $("save").onclick = function () {
+    var body = { name: $("name").value, seconds: parseInt($("seconds").value, 10) || 10, idle: parseInt($("idle").value, 10) || 0 };
+    $("saveMsg").textContent = "";
+    api("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function () { $("saveMsg").innerHTML = '<span class="ok">Saved. The TV updates right away.</span>'; refresh(); })
+      .catch(function (e) { $("saveMsg").innerHTML = '<span class="err">' + e.message + '</span>'; });
+  };
+
+  if (pin) { refresh().catch(function () { pin = ""; }); }
+})();
+</script>
+</body>
+</html>

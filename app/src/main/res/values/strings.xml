@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Family Home</string>
+    <string name="home_watch_label">Family Home: open with Home button</string>
+    <string name="home_watch_desc">Opens Family Home whenever the regular Google TV home screen comes up, so the Home button and power-on bring you to your family photos. It only watches which screen is open and reads nothing on screen.</string>
+</resources>

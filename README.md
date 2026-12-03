@@ -1,0 +1,76 @@
+# Family Home for Google TV (Onn 4K stick)
+
+This app replaces the regular home screen on your stick. Your family photos fade slowly in the background, with a big clock, the date and a greeting on top. Your apps sit in a row of big tiles along the bottom. Pressing the Home button, or turning on the TV, brings you here.
+
+**What it does**
+- Shows a slideshow of your family photos with a slow zoom. Tall phone photos are shown whole, on a soft blurred background, so nobody's head gets cut off.
+- Shows every app on the stick as a tile. Netflix, YouTube, Prime Video, Disney+ and Hulu come first.
+- **Hold OK** on a tile to move it to the front.
+- **Back** switches to photos only. Any button brings the menu back. The menu also hides by itself after a minute.
+- Lets you add or remove photos from your phone's browser. There's no cable and no extra app, and a 4-digit PIN keeps strangers out.
+- Has tiles for the TV's Settings and for the regular Google TV home screen, so you're never locked out.
+
+---
+
+## 1. Get the app file (FamilyHome.apk)
+
+The app gets built on GitHub automatically:
+1. On github.com, signed in as **flhighers-collab**, create a new repository named **FamilyHomeTV**. It can be private.
+2. Upload everything in this folder to it, or ask Claude to push it for you.
+3. Open the **Actions** tab. About 5 minutes later, the "Build Family Home APK" run turns green.
+4. The app file is then at
+   `https://github.com/flhighers-collab/FamilyHomeTV/releases/latest/download/FamilyHome.apk`
+
+   If the repository is private, download FamilyHome.apk from the **Releases** page and use a short link or "Send Files to TV" instead (see step 2).
+
+## 2. Put it on the Onn stick
+
+1. **Turn on developer options:** go to Settings → System → About, then click **Android TV OS build** 7 times until it says you're a developer.
+2. From the Google Play Store on the TV, install **Downloader** (by AFTVnews).
+3. Allow it to install apps: go to Settings → Apps → Security & restrictions → **Unknown sources**, and turn on **Downloader**.
+4. Open Downloader, type the app link from step 1, and press **Go**. When asked, choose **Install**, then **Open**.
+
+   *Other way:* install **Send Files to TV** on the TV and on your phone, then send FamilyHome.apk from the phone.
+
+## 3. Make the Home button open Family Home
+
+1. In Family Home, open the **Photos & setup** tile.
+2. Under "Open Family Home with the Home button", press **Turn it on**.
+3. Find **Family Home: open with Home button** in the list and turn it on. Confirm.
+4. Press Home. You land on your family photos.
+
+If that switch is grayed out and says "restricted setting", run this once from a computer with ADB:
+```
+adb connect <stick-IP>
+adb shell appops set com.familyhome.tv ACCESS_RESTRICTED_SETTINGS allow
+```
+
+## 4. Add your family photos from your phone
+
+1. Make sure the phone is on the same Wi‑Fi as the TV.
+2. Open the **Photos & setup** tile on the TV. Scan the QR code with the phone camera, or type the address shown, for example `http://192.168.1.23:8080`.
+3. Enter the **PIN** shown on the TV.
+4. Tap **Choose photos** and pick as many as you like. They show up on the TV right away.
+
+On that same page you can remove photos, change the name in the greeting, set how long each photo stays on screen, and choose when the menu hides.
+
+---
+
+## Optional: remove the regular Google TV home completely
+
+Step 3 is the safe way, and it's all most people need. The regular Google TV screen may flash for a split second before Family Home appears. To get rid of that flash, you can switch off Google's home screen with ADB:
+```
+adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
+adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
+```
+To undo it:
+```
+adb shell pm enable com.google.android.apps.tv.launcherx
+adb shell pm enable com.google.android.tungsten.setupwraith
+```
+This also turns off Google TV's "For you" recommendations. A big Google TV update can sometimes turn the regular home screen back on. If that happens, run the commands again.
+
+## For later
+
+- **Change the app:** edit the code, push to GitHub, and a new FamilyHome.apk is built. Install it over the old one with Downloader. It's signed with the same key every time, so your photos and settings stay.
+- **Code layout:** `MainActivity.kt` is the home screen, `WebServer.kt` the phone page, `PhotoStore.kt` the photo handling, `HomeWatchService.kt` the Home button takeover, and `SetupActivity.kt` the setup screen.
