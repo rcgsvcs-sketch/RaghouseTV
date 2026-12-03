@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Apple TV-style layout: photos on the "top shelf", a 5-across icon grid below -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
@@ -34,39 +35,202 @@
     <View
         android:id="@+id/shadeTop"
         android:layout_width="match_parent"
-        android:layout_height="240dp"
+        android:layout_height="150dp"
         android:layout_gravity="top"
         android:background="@drawable/shade_top" />
 
     <View
         android:id="@+id/shadeBottom"
         android:layout_width="match_parent"
-        android:layout_height="320dp"
+        android:layout_height="340dp"
         android:layout_gravity="bottom"
         android:background="@drawable/shade_bottom" />
 
-    <!-- Scrolling calendar and reminder bar -->
+    <FrameLayout
+        android:id="@+id/ui"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false">
+
+        <!-- Frosted backdrop that fades in as you move down into the grid -->
+        <View
+            android:id="@+id/glass"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="0"
+            android:background="@drawable/glass_bg" />
+
+        <!-- Top shelf caption -->
+        <LinearLayout
+            android:id="@+id/clockBlock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="56dp"
+            android:layout_marginTop="236dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/greeting"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:shadowColor="#99000000"
+                android:shadowRadius="8"
+                android:textColor="#FFFFFF"
+                android:textSize="28sp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="sans-serif-medium"
+                android:format12Hour="EEEE, MMMM d"
+                android:format24Hour="EEEE, MMMM d"
+                android:shadowColor="#99000000"
+                android:shadowRadius="8"
+                android:textColor="@color/accent"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <!-- App icon grid -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/apps"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:paddingStart="40dp"
+            android:paddingTop="300dp"
+            android:paddingEnd="40dp"
+            android:paddingBottom="160dp"
+            android:scrollbars="none" />
+
+        <!-- When scrolled down, rows above fade out under the clock and calendar -->
+        <View
+            android:id="@+id/topScrim"
+            android:layout_width="match_parent"
+            android:layout_height="150dp"
+            android:alpha="0"
+            android:background="@drawable/top_scrim" />
+
+        <!-- Status, top right: weather and time -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="26dp"
+            android:layout_marginEnd="48dp"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/weatherBlock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/wxIcon"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:textSize="20sp" />
+
+                    <TextView
+                        android:id="@+id/wxTemp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="18dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:shadowColor="#99000000"
+                        android:shadowRadius="6"
+                        android:textColor="#FFFFFF"
+                        android:textSize="22sp" />
+                </LinearLayout>
+
+                <TextClock
+                    android:id="@+id/clock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:format12Hour="h:mm a"
+                    android:format24Hour="H:mm"
+                    android:shadowColor="#99000000"
+                    android:shadowRadius="6"
+                    android:textColor="#FFFFFF"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/wxText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="sans-serif"
+                android:shadowColor="#99000000"
+                android:shadowRadius="6"
+                android:textColor="@color/white80"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/wxDays"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="sans-serif"
+                android:shadowColor="#99000000"
+                android:shadowRadius="6"
+                android:textColor="@color/white60"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/hint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="14dp"
+            android:fontFamily="sans-serif"
+            android:alpha="0"
+            android:text="OK  open        Hold OK  move to front        Back  photos only"
+            android:textColor="@color/white50"
+            android:textSize="11sp" />
+    </FrameLayout>
+
+    <!-- Calendar, reminders and storm warnings: a pill at the top left -->
     <LinearLayout
         android:id="@+id/ticker"
-        android:layout_width="match_parent"
-        android:layout_height="40dp"
-        android:layout_gravity="top"
-        android:background="#B3070A12"
+        android:layout_width="500dp"
+        android:layout_height="38dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="48dp"
+        android:layout_marginTop="24dp"
+        android:background="@drawable/ticker_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="56dp"
-        android:paddingEnd="24dp"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
         android:visibility="gone">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="18dp"
+            android:layout_marginEnd="14dp"
             android:fontFamily="sans-serif"
             android:letterSpacing="0.12"
             android:text="UP NEXT"
             android:textColor="@color/accent"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
@@ -81,168 +245,8 @@
             android:scrollHorizontally="true"
             android:singleLine="true"
             android:textColor="#FFFFFF"
-            android:textSize="17sp" />
+            android:textSize="15sp" />
     </LinearLayout>
-
-    <FrameLayout
-        android:id="@+id/ui"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipChildren="false">
-
-        <LinearLayout
-            android:id="@+id/clockBlock"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="56dp"
-            android:layout_marginTop="30dp"
-            android:orientation="vertical">
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:baselineAligned="true"
-                android:orientation="horizontal">
-
-                <TextClock
-                    android:id="@+id/clock"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif"
-                    android:format12Hour="h:mm"
-                    android:format24Hour="H:mm"
-                    android:includeFontPadding="false"
-                    android:textColor="#FFFFFF"
-                    android:textSize="80sp"
-                    android:textStyle="bold" />
-
-                <TextClock
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="sans-serif-medium"
-                    android:format12Hour="a"
-                    android:format24Hour=""
-                    android:textColor="@color/white80"
-                    android:textSize="24sp" />
-            </LinearLayout>
-
-            <TextClock
-                android:id="@+id/date"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:fontFamily="sans-serif-medium"
-                android:format12Hour="EEEE, MMMM d"
-                android:format24Hour="EEEE, MMMM d"
-                android:textColor="@color/accent"
-                android:textSize="22sp" />
-
-            <TextView
-                android:id="@+id/greeting"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:fontFamily="sans-serif"
-                android:textColor="@color/white80"
-                android:textSize="18sp" />
-        </LinearLayout>
-
-        <!-- Weather, top right -->
-        <LinearLayout
-            android:id="@+id/weatherBlock"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|end"
-            android:layout_marginTop="30dp"
-            android:layout_marginEnd="56dp"
-            android:gravity="end"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/wxIcon"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="10dp"
-                    android:textSize="40sp" />
-
-                <TextView
-                    android:id="@+id/wxTemp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif"
-                    android:includeFontPadding="false"
-                    android:textColor="#FFFFFF"
-                    android:textSize="56sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/wxText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:textColor="@color/white80"
-                android:textSize="16sp" />
-
-            <TextView
-                android:id="@+id/wxDays"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:fontFamily="sans-serif"
-                android:gravity="end"
-                android:lineSpacingExtra="4dp"
-                android:textColor="@color/white80"
-                android:textSize="14sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
-            android:layout_marginBottom="22dp"
-            android:clipChildren="false"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="56dp"
-                android:fontFamily="sans-serif"
-                android:text="Your apps"
-                android:textColor="@color/white80"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/apps"
-                android:layout_width="match_parent"
-                android:layout_height="132dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:paddingStart="48dp"
-                android:paddingEnd="48dp"
-                android:paddingTop="6dp" />
-
-            <TextView
-                android:id="@+id/hint"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="56dp"
-                android:fontFamily="sans-serif"
-                android:text="OK  open      Hold OK  move to front      Back  photos only"
-                android:textColor="@color/white50"
-                android:textSize="12sp" />
-        </LinearLayout>
-    </FrameLayout>
 
     <TextClock
         android:id="@+id/miniClock"
@@ -252,10 +256,12 @@
         android:layout_marginEnd="48dp"
         android:layout_marginBottom="36dp"
         android:alpha="0"
-        android:fontFamily="sans-serif-medium"
+        android:fontFamily="sans-serif-light"
         android:format12Hour="h:mm a"
         android:format24Hour="H:mm"
-        android:textColor="#D9FFFFFF"
+        android:shadowColor="#99000000"
+        android:shadowRadius="8"
+        android:textColor="#E6FFFFFF"
         android:textSize="22sp" />
 
     <!-- Big message sent from a phone -->
@@ -307,7 +313,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|center_horizontal"
-        android:layout_marginTop="58dp"
+        android:layout_marginTop="84dp"
         android:alpha="0"
         android:background="@drawable/toast_bg"
         android:fontFamily="sans-serif-medium"

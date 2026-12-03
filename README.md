@@ -1,10 +1,10 @@
 # Rag House for Google TV (Onn 4K stick)
 
-This app replaces the regular home screen on your stick. Your family photos fade slowly in the background, with a big clock, the date and a greeting on top. Your apps sit in a row of big tiles along the bottom. Pressing the Home button, or turning on the TV, brings you here.
+This app replaces the regular home screen on your stick with one styled like the Apple TV home screen. Your family photos fill the top half, like Apple's "Top Shelf", with a greeting and the date. Below them is a grid of big rounded app icons, five across. The highlighted icon lifts up with a soft shine and shows its name, and moving down slides the grid up over a frosted backdrop. The time and weather sit small in the top-right corner. Pressing Home, or turning on the TV, brings you here.
 
 **What it does**
 - Shows a slideshow of your family photos with a slow zoom. Tall phone photos are shown whole, on a soft blurred background, so nobody's head gets cut off.
-- Shows every app on the stick as a tile. Netflix, YouTube, Prime Video, Disney+ and Hulu come first.
+- Shows every app on the stick as an icon in the grid. Netflix, YouTube, Prime Video, Disney+ and Hulu come first.
 - **Hold OK** on a tile to move it to the front.
 - **Back** switches to photos only. Any button brings the menu back. The menu also hides by itself after a minute.
 - Lets you add or remove photos from your phone's browser. There's no cable and no extra app, and a 4-digit PIN keeps strangers out.

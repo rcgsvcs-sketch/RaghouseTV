@@ -25,7 +25,9 @@ import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
+import android.content.res.ColorStateList
+import android.graphics.Rect
 import androidx.recyclerview.widget.RecyclerView
 import java.time.Duration
 import java.time.ZoneId
@@ -36,6 +38,11 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
+
+    companion object {
+        /** Icons per row, like the Apple TV home screen */
+        const val COLUMNS = 5
+    }
 
     private lateinit var photoA: ImageView
     private lateinit var photoB: ImageView
@@ -50,6 +57,9 @@ class MainActivity : Activity() {
     private lateinit var tickerText: TextView
     private lateinit var clockBlock: View
     private lateinit var nightDim: View
+    private lateinit var glass: View
+    private lateinit var topScrim: View
+    private lateinit var hint: View
     private lateinit var weatherBlock: View
     private lateinit var wxIcon: TextView
     private lateinit var wxTemp: TextView
@@ -131,6 +141,9 @@ class MainActivity : Activity() {
         tickerText = findViewById(R.id.tickerText)
         clockBlock = findViewById(R.id.clockBlock)
         nightDim = findViewById(R.id.nightDim)
+        glass = findViewById(R.id.glass)
+        topScrim = findViewById(R.id.topScrim)
+        hint = findViewById(R.id.hint)
         weatherBlock = findViewById(R.id.weatherBlock)
         wxIcon = findViewById(R.id.wxIcon)
         wxTemp = findViewById(R.id.wxTemp)
@@ -140,8 +153,22 @@ class MainActivity : Activity() {
         msgFrom = findViewById(R.id.msgFrom)
         msgText = findViewById(R.id.msgText)
 
-        adapter = AppsAdapter(::openTile, ::toggleFront)
-        appsList.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        adapter = AppsAdapter(::openTile, ::toggleFront, ::onTileFocused)
+        appsList.layoutManager = object : GridLayoutManager(this, COLUMNS) {
+            // We do our own Apple TV-style scrolling in onTileFocused
+            override fun requestChildRectangleOnScreen(
+                parent: RecyclerView, child: View, rect: Rect, immediate: Boolean, focusedChildVisible: Boolean,
+            ): Boolean = false
+
+            // Keep rows below the screen ready, so pressing Down always has somewhere to go
+            override fun calculateExtraLayoutSpace(state: RecyclerView.State, extraLayoutSpace: IntArray) {
+                extraLayoutSpace[0] = appsList.height
+                extraLayoutSpace[1] = appsList.height
+            }
+        }
+        appsList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = updateScrollLook()
+        })
         appsList.adapter = adapter
         appsList.itemAnimator = null
         appsList.setItemViewCacheSize(30)
@@ -237,13 +264,11 @@ class MainActivity : Activity() {
         val wxAlerts = if (Prefs.weatherOn) WeatherStore.alerts.filter { a -> a.ends?.isAfter(now) ?: true } else emptyList()
         if (items.isEmpty() && wxAlerts.isEmpty()) {
             ticker.visibility = View.GONE
-            setTopOffset(30)
             lastTicker = ""
             return
         }
         ticker.visibility = View.VISIBLE
-        setTopOffset(62)
-        ticker.setBackgroundColor(if (wxAlerts.isNotEmpty()) 0xD9701515.toInt() else 0xB3070A12.toInt())
+        ticker.backgroundTintList = ColorStateList.valueOf(if (wxAlerts.isNotEmpty()) 0xE6A01C1C.toInt() else 0x99070A12.toInt())
 
         val gold = getColor(R.color.accent)
         val soft = 0xB3FFFFFF.toInt()
@@ -300,15 +325,30 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun setTopOffset(dpTop: Int) {
-        val px = (dpTop * resources.displayMetrics.density).toInt()
-        for (v in listOf(clockBlock, weatherBlock)) {
-            val lp = v.layoutParams as android.widget.FrameLayout.LayoutParams
-            if (lp.topMargin != px) {
-                lp.topMargin = px
-                v.layoutParams = lp
-            }
+    // ---------------- Apple TV-style grid scrolling ----------------
+
+    /** Row 1 sits on the photos. Moving down slides the grid up over a frosted backdrop. */
+    private fun onTileFocused(position: Int) {
+        if (position < 0) return
+        val row = position / COLUMNS
+        val current = appsList.computeVerticalScrollOffset()
+        if (row == 0) {
+            if (current != 0) appsList.smoothScrollBy(0, -current)
+            return
         }
+        val v = appsList.layoutManager?.findViewByPosition(position) ?: return
+        val wantTop = (150 * resources.displayMetrics.density).toInt()
+        appsList.smoothScrollBy(0, v.top - wantTop)
+    }
+
+    private fun updateScrollLook() {
+        val offset = appsList.computeVerticalScrollOffset().toFloat()
+        val frac = (offset / (180 * resources.displayMetrics.density)).coerceIn(0f, 1f)
+        glass.alpha = frac
+        topScrim.alpha = frac
+        hint.alpha = frac
+        clockBlock.alpha = 1f - frac
+        clockBlock.translationY = -offset * 0.5f
     }
 
     // ---------------- Weather ----------------
@@ -317,18 +357,21 @@ class MainActivity : Activity() {
         val w = WeatherStore.weather
         if (!Prefs.weatherOn || w == null) {
             weatherBlock.visibility = View.GONE
+            wxText.text = ""
+            wxDays.text = ""
             return
         }
         weatherBlock.visibility = View.VISIBLE
         val (icon, words) = WeatherStore.describe(w.code, w.isDay)
         wxIcon.text = icon
         wxTemp.text = "${w.temp}°"
-        wxText.text = listOf(words, Prefs.weatherPlace.substringBefore(",")).filter { it.isNotBlank() }.joinToString("  ·  ")
         val today = java.time.LocalDate.now()
-        wxDays.text = w.days.take(4).joinToString("\n") { d ->
-            val name = if (d.date == today) "Today" else d.date.format(dayFmt)
-            val rain = if (d.rainChance >= 30) "   💧${d.rainChance}%" else ""
-            "$name   ${WeatherStore.describe(d.code).first}   ${d.high}° / ${d.low}°$rain"
+        val todayFc = w.days.firstOrNull { it.date == today }
+        val hiLo = todayFc?.let { "  ·  H ${it.high}°  L ${it.low}°" } ?: ""
+        val rain = todayFc?.takeIf { it.rainChance >= 30 }?.let { "  ·  💧${it.rainChance}%" } ?: ""
+        wxText.text = listOf(words, Prefs.weatherPlace.substringBefore(",")).filter { it.isNotBlank() }.joinToString("  ·  ") + hiLo + rain
+        wxDays.text = w.days.filter { it.date.isAfter(today) }.take(3).joinToString("     ") { d ->
+            "${d.date.format(dayFmt)} ${WeatherStore.describe(d.code).first} ${d.high}°"
         }
     }
 
@@ -607,6 +650,8 @@ class MainActivity : Activity() {
 
     private fun focusFirstTile() {
         appsList.post {
+            appsList.scrollToPosition(0)
+            updateScrollLook()
             val first = appsList.findViewHolderForAdapterPosition(0)?.itemView
             if (first != null) first.requestFocus() else appsList.requestFocus()
         }
