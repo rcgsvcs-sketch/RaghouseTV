@@ -58,6 +58,99 @@ object Prefs {
 
     val pin: String get() = sp.getString("pin", "0000") ?: "0000"
 
+    // ---------------- Kids math lock ----------------
+
+    /** Apps that need math answers (or the parent PIN) before they open. */
+    var lockedApps: Set<String>
+        get() = (sp.getString("locked", "") ?: "").split(",").filter { it.isNotBlank() }.toSet()
+        set(v) = sp.edit().putString("locked", v.joinToString(",")).apply()
+
+    var mathCount: Int
+        get() = sp.getInt("mathCount", 5)
+        set(v) = sp.edit().putInt("mathCount", v.coerceIn(1, 20)).apply()
+
+    /** "easy", "medium" or "hard" */
+    var mathLevel: String
+        get() = sp.getString("mathLevel", "easy") ?: "easy"
+        set(v) = sp.edit().putString("mathLevel", if (v in setOf("easy", "medium", "hard")) v else "easy").apply()
+
+    /** How long an app stays open after the questions are answered. */
+    var unlockMinutes: Int
+        get() = sp.getInt("unlockMin", 30)
+        set(v) = sp.edit().putInt("unlockMin", v.coerceIn(5, 240)).apply()
+
+    /** Parent PIN; when it's not set, the TV's PIN is used. */
+    var parentPin: String
+        get() = (sp.getString("parentPin", "") ?: "").ifBlank { pin }
+        set(v) = sp.edit().putString("parentPin", v.filter { it.isDigit() }.take(8)).apply()
+
+    val hasOwnParentPin: Boolean get() = !(sp.getString("parentPin", "") ?: "").isBlank()
+
+    var allUnlockedUntil: Long
+        get() = sp.getLong("allUnlocked", 0L)
+        set(v) = sp.edit().putLong("allUnlocked", v).apply()
+
+    fun isLocked(pkg: String): Boolean {
+        if (pkg !in lockedApps) return false
+        val now = System.currentTimeMillis()
+        if (now < allUnlockedUntil) return false
+        return now >= sp.getLong("unlocked:$pkg", 0L)
+    }
+
+    fun unlock(pkg: String, minutes: Int = unlockMinutes) =
+        sp.edit().putLong("unlocked:$pkg", System.currentTimeMillis() + minutes * 60_000L).apply()
+
+    fun lockAllNow() {
+        val e = sp.edit()
+        sp.all.keys.filter { it.startsWith("unlocked:") }.forEach { e.remove(it) }
+        e.putLong("allUnlocked", 0L).apply()
+    }
+
+    val anyLocks: Boolean get() = lockedApps.isNotEmpty()
+
+    // ---------------- Weather ----------------
+
+    var weatherOn: Boolean
+        get() = sp.getBoolean("weatherOn", true)
+        set(v) = sp.edit().putBoolean("weatherOn", v).apply()
+
+    var weatherPlace: String
+        get() = sp.getString("wxName", "Auburndale, FL") ?: "Auburndale, FL"
+        set(v) = sp.edit().putString("wxName", v).apply()
+
+    var weatherLat: Double
+        get() = sp.getString("wxLat", "28.0653")?.toDoubleOrNull() ?: 28.0653
+        set(v) = sp.edit().putString("wxLat", v.toString()).apply()
+
+    var weatherLon: Double
+        get() = sp.getString("wxLon", "-81.7887")?.toDoubleOrNull() ?: -81.7887
+        set(v) = sp.edit().putString("wxLon", v.toString()).apply()
+
+    // ---------------- Night mode ----------------
+
+    var nightOn: Boolean
+        get() = sp.getBoolean("nightOn", true)
+        set(v) = sp.edit().putBoolean("nightOn", v).apply()
+
+    /** "HH:mm", 24-hour */
+    var nightStart: String
+        get() = sp.getString("nightStart", "22:00") ?: "22:00"
+        set(v) = sp.edit().putString("nightStart", cleanTime(v, "22:00")).apply()
+
+    var nightEnd: String
+        get() = sp.getString("nightEnd", "06:00") ?: "06:00"
+        set(v) = sp.edit().putString("nightEnd", cleanTime(v, "06:00")).apply()
+
+    fun isNight(now: java.time.LocalTime = java.time.LocalTime.now()): Boolean {
+        if (!nightOn) return false
+        val start = java.time.LocalTime.parse(nightStart)
+        val end = java.time.LocalTime.parse(nightEnd)
+        return if (start <= end) now >= start && now < end else now >= start || now < end
+    }
+
+    private fun cleanTime(v: String, fallback: String): String =
+        try { java.time.LocalTime.parse(v.trim()).toString().take(5) } catch (_: Exception) { fallback }
+
     var pinned: List<String>
         get() = (sp.getString("pinned", null) ?: DEFAULT_PINNED.joinToString(","))
             .split(",").filter { it.isNotBlank() }

@@ -5,25 +5,46 @@ import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * When the regular Google TV home screen comes up (Home button, or turning the
- * TV on), this opens Family Home in its place. It only looks at which app's
- * screen opened; it reads nothing on the screen.
+ * 1. When the regular Google TV home screen comes up (Home button, or turning
+ *    the TV on), this opens Family Home in its place.
+ * 2. When a locked app opens from anywhere (search, voice, the Google TV
+ *    screen), this puts the math questions in front of it.
+ * It only looks at which app's screen opened; it reads nothing on the screen.
  */
 class HomeWatchService : AccessibilityService() {
-    private var lastOpen = 0L
+    private var lastHome = 0L
+    private var lastGate = 0L
+    private var lastGatePkg = ""
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
-        if (pkg !in Prefs.STOCK_LAUNCHERS) return
+        if (pkg == packageName) return
         Prefs.init(this)
         val now = System.currentTimeMillis()
-        if (now < Prefs.bypassUntil || now - lastOpen < 1500) return
-        lastOpen = now
-        val open = Intent(this, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+
+        if (pkg in Prefs.STOCK_LAUNCHERS) {
+            if (now < Prefs.bypassUntil || now - lastHome < 1500) return
+            lastHome = now
+            open(Intent(this, MainActivity::class.java))
+            return
+        }
+
+        if (Prefs.isLocked(pkg)) {
+            if (pkg == lastGatePkg && now - lastGate < 3000) return
+            lastGate = now
+            lastGatePkg = pkg
+            open(
+                Intent(this, MathActivity::class.java)
+                    .putExtra(MathActivity.EXTRA_TARGET, pkg)
+                    .putExtra(MathActivity.EXTRA_FROM_WATCH, true)
+            )
+        }
+    }
+
+    private fun open(i: Intent) {
         try {
-            startActivity(open)
+            startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         } catch (_: Exception) {
         }
     }

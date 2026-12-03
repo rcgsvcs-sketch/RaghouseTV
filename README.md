@@ -8,6 +8,10 @@ This app replaces the regular home screen on your stick. Your family photos fade
 - **Hold OK** on a tile to move it to the front.
 - **Back** switches to photos only. Any button brings the menu back. The menu also hides by itself after a minute.
 - Lets you add or remove photos from your phone's browser. There's no cable and no extra app, and a 4-digit PIN keeps strangers out.
+- **Messages from your phone** pop up big on the TV.
+- **Kids math lock:** locked apps ask math questions first. A parent PIN skips them.
+- **Weather** in the corner, with **storm warnings** for your area in a red bar.
+- **Night mode** dims the screen on a schedule and shows a big clock.
 - Scrolls your **Google Calendar** events and your own reminders across the top of the screen, with a pop-up 15 minutes before each event.
 - Has tiles for the TV's Settings and for the regular Google TV home screen, so you're never locked out.
 
@@ -33,11 +37,11 @@ The app gets built on GitHub automatically:
 
    *Other way:* install **Send Files to TV** on the TV and on your phone, then send FamilyHome.apk from the phone.
 
-## 3. Make the Home button open Family Home
+## 3. Make the Home button open Family Home (and turn on the kids lock)
 
 1. In Family Home, open the **Photos & setup** tile.
 2. Under "Open Family Home with the Home button", press **Turn it on**.
-3. Find **Family Home: open with Home button** in the list and turn it on. Confirm.
+3. Find **Family Home: Home button and kids lock** in the list and turn it on. Confirm.
 4. Press Home. You land on your family photos.
 
 If that switch is grayed out and says "restricted setting", run this once from a computer with ADB:
@@ -71,6 +75,43 @@ What you get:
 - The TV checks your calendars every 15 minutes. "Check now" on the phone page checks right away. Under Settings, choose how many days ahead to show (default 3).
 
 Keep the secret address private, because anyone who has it can see that calendar. It's stored only on your TV. If you ever share it by mistake, use **Reset** next to it in Google Calendar settings, then paste the new one.
+
+## 6. Send messages to the TV
+
+On the phone page, under **Send a message to the TV**, type who it's from and the message, then tap **Send to TV**. For example: "Dinner at 7, everybody downstairs".
+- On the Family Home screen, it shows as a big card until someone presses a button.
+- If someone is watching a show, a short notice pops up over it, and the big card is waiting when they come back home.
+- The last 10 messages are listed on the phone page.
+
+## 7. Kids math lock
+
+On the phone page, under **Kids math lock**:
+1. Check the apps to lock, like YouTube or Netflix.
+2. Choose how many questions (default 5), the level, and how long the app stays open afterward (default 30 minutes).
+3. **Set a parent PIN** the kids don't know. The first time, type the TV's PIN in "Parent PIN", put your new one in "New parent PIN", and save.
+
+How it works on the TV:
+- A locked tile shows a 🔒. Opening it brings up a question with 4 answers to pick from with the remote. A wrong answer says "Try again".
+- After the last right answer, the app opens and stays unlocked for the time you chose.
+- **Parent PIN** on that screen skips the questions.
+- While any app is locked, the TV settings, Photos & setup and Google TV home tiles need the parent PIN, so the lock can't be switched off from the TV.
+- With the Home button switch from step 3 turned on, locked apps also ask when they're opened from search, voice or anywhere else.
+- From your phone, you can **Unlock all for 1 hour** or **Lock again now**.
+
+## 8. Weather and storm warnings
+
+Weather for Auburndale, FL shows in the top right: the current temperature, the conditions, and the next few days with the chance of rain. To change the town, use **Weather** on the phone page.
+
+Official National Weather Service warnings for your area, like tornado, severe thunderstorm, flood or hurricane, turn the top bar **red** and go first in it. Serious ones also show a pop-up. The TV checks for warnings every 5 minutes and for weather every 15. Both services are free and need no account.
+
+## 9. Night mode
+
+From 10 PM to 6 AM by default (change it under **Night mode** on the phone page):
+- The screen dims.
+- The menu hides after 20 seconds, leaving a big clock.
+- The photos change 3 times slower.
+
+Press any button to bring the menu back. It stays a little dimmed.
 
 ---
 

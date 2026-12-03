@@ -64,8 +64,8 @@ class SetupActivity : Activity() {
         // Right: Home button takeover
         val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         columns.addView(right, LinearLayout.LayoutParams(0, -1, 1f))
-        right.addView(text("2. Open Family Home with the Home button", 20f, bold = true, color = ACCENT))
-        right.addView(text("This makes the Home button, and turning on the TV, bring you here instead of the regular Google TV screen.\n\nPress the button below, find \"Family Home: open with Home button\" in the list, and turn it on.", 15f, color = SOFT).apply { setPadding(0, dp(8), 0, dp(14)) })
+        right.addView(text("2. Home button and kids lock", 20f, bold = true, color = ACCENT))
+        right.addView(text("This makes the Home button, and turning on the TV, bring you here instead of the regular Google TV screen. It also makes the kids math lock work everywhere, even from search and voice.\n\nPress the button below, find \"Family Home: Home button and kids lock\" in the list, and turn it on.", 15f, color = SOFT).apply { setPadding(0, dp(8), 0, dp(14)) })
         homeStatus = text("", 17f, bold = true)
         right.addView(homeStatus)
         homeButton = button("Turn it on") { openAccessibilitySettings() }

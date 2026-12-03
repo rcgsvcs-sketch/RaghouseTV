@@ -41,6 +41,13 @@
   details { margin-top:12px; color:var(--soft); }
   details summary { cursor:pointer; color:var(--accent); font-weight:600; }
   details ol { padding-left:20px; margin:8px 0 0; }
+  textarea { width:100%; min-height:84px; padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:#0F1422; color:var(--text); font:17px/1.4 inherit; resize:vertical; }
+  .apps { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; margin-top:8px; }
+  .apps label { display:flex; gap:8px; align-items:center; margin:0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; color:var(--text); background:#0F1422; }
+  .apps input { width:18px; height:18px; accent-color:var(--accent); }
+  .switch { display:flex; gap:10px; align-items:center; color:var(--text); margin-top:12px; }
+  .switch input { width:20px; height:20px; accent-color:var(--accent); }
+  .alert { background:#5a1515; border:1px solid #a33; color:#fff; padding:10px 12px; border-radius:10px; margin-top:10px; }
 </style>
 </head>
 <body>
@@ -57,6 +64,17 @@
   </section>
 
   <div id="app" class="hidden">
+    <section>
+      <h2>Send a message to the TV</h2>
+      <p class="sub" style="margin:0">It pops up big on the TV. If someone's watching a show, a short notice shows over it.</p>
+      <label for="msgFrom">From</label>
+      <input id="msgFrom" type="text" maxlength="30" placeholder="e.g. Dad">
+      <label for="msgText">Message</label>
+      <textarea id="msgText" maxlength="200" placeholder="e.g. Dinner at 7, everybody downstairs"></textarea>
+      <p style="margin-top:12px"><button id="msgSend">Send to TV</button> <span id="msgMsg"></span></p>
+      <ul id="msgs" class="list"></ul>
+    </section>
+
     <section>
       <h2>Add photos</h2>
       <label for="files" class="pick">＋ Choose photos</label>
@@ -104,6 +122,49 @@
     </section>
 
     <section>
+      <h2>Kids math lock</h2>
+      <p class="sub" style="margin:0">Locked apps ask math questions before they open. Opening them from search or voice asks too, once "Home button and kids lock" is turned on in the TV's Photos &amp; setup screen.</p>
+      <label>Apps to lock</label>
+      <div id="lockApps" class="apps"></div>
+      <div class="row">
+        <div><label for="mathCount">Questions</label><input id="mathCount" type="number" min="1" max="20"></div>
+        <div><label for="mathLevel">Level</label>
+          <select id="mathLevel"><option value="easy">Easy: add and subtract to 10</option><option value="medium">Medium: to 20, simple times</option><option value="hard">Hard: to 100, times and divide</option></select></div>
+        <div><label for="unlockMin">Stays open for (minutes)</label><input id="unlockMin" type="number" min="5" max="240"></div>
+      </div>
+      <div class="row">
+        <div><label for="parentPin">Parent PIN (needed to save)</label><input id="parentPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>
+        <div><label for="newParentPin">New parent PIN (optional)</label><input id="newParentPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4 to 8 digits"></div>
+      </div>
+      <p id="pinHint" class="sub" style="margin:8px 0 0"></p>
+      <p style="margin-top:14px"><button id="lockSave">Save lock settings</button>
+        <button id="unlockAll" class="ghost">Unlock all for 1 hour</button>
+        <button id="lockNow" class="ghost">Lock again now</button></p>
+      <p id="lockMsg"></p>
+    </section>
+
+    <section>
+      <h2>Weather</h2>
+      <p id="wxNow" class="sub" style="margin:0"></p>
+      <div id="wxAlerts"></div>
+      <label class="switch"><input id="wxOn" type="checkbox"> Show weather and storm warnings</label>
+      <label for="wxPlace">Town</label>
+      <input id="wxPlace" type="text" placeholder="e.g. Auburndale, FL">
+      <p style="margin-top:12px"><button id="wxSave">Save weather</button> <span id="wxMsg"></span></p>
+    </section>
+
+    <section>
+      <h2>Night mode</h2>
+      <p class="sub" style="margin:0">At night the screen dims, shows a big clock, and the photos change more slowly.</p>
+      <label class="switch"><input id="nightOn" type="checkbox"> Use night mode</label>
+      <div class="row">
+        <div><label for="nightStart">Starts</label><input id="nightStart" type="time"></div>
+        <div><label for="nightEnd">Ends</label><input id="nightEnd" type="time"></div>
+      </div>
+      <p style="margin-top:12px"><button id="nightSave">Save night mode</button> <span id="nightMsg"></span></p>
+    </section>
+
+    <section>
       <h2>Settings</h2>
       <div class="row">
         <div><label for="name">Name in the greeting</label><input id="name" type="text" maxlength="40" placeholder="e.g. Zboy"></div>
@@ -143,6 +204,11 @@
     drawPhotos(state.photos || []);
     drawCals(state.calendars || []);
     drawRems(state.reminders || []);
+    drawMsgs(state.messages || []);
+    drawLocks(state.locks || {});
+    drawWeather(state.weather || {});
+    var n = state.night || {};
+    $("nightOn").checked = !!n.on; $("nightStart").value = n.start || "22:00"; $("nightEnd").value = n.end || "06:00";
   }
 
   function drawPhotos(list) {
@@ -204,6 +270,81 @@
           function () { return api("/api/reminder/delete/" + r.id, { method: "POST" }); });
     });
   }
+
+  function fmtTime(ms) { return new Date(ms).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }); }
+
+  function drawMsgs(list) {
+    var ul = $("msgs"); ul.innerHTML = "";
+    list.forEach(function (m) {
+      var li = document.createElement("li");
+      li.innerHTML = "<div><b>" + esc(m.text) + '</b><div class="meta">' + esc(m.from || "Family") + " · " + esc(fmtTime(m.time)) + "</div></div>";
+      ul.appendChild(li);
+    });
+  }
+
+  var lockState = {};
+  function drawLocks(l) {
+    lockState = l;
+    var box = $("lockApps"); box.innerHTML = "";
+    var locked = {}; (l.locked || []).forEach(function (id) { locked[id] = true; });
+    (l.apps || []).forEach(function (a) {
+      var lab = document.createElement("label");
+      lab.innerHTML = '<input type="checkbox" value="' + esc(a.id) + '"' + (locked[a.id] ? " checked" : "") + "> " + esc(a.name);
+      box.appendChild(lab);
+    });
+    if (!(l.apps || []).length) box.innerHTML = '<p class="meta">No apps found on the TV.</p>';
+    $("mathCount").value = l.count || 5;
+    $("mathLevel").value = l.level || "easy";
+    $("unlockMin").value = l.minutes || 30;
+    var hint = l.ownParentPin ? "Use your parent PIN." : "No parent PIN set yet. Use the TV's PIN for now, and set a new parent PIN the kids don't know.";
+    if (l.allUnlockedUntil && l.allUnlockedUntil > Date.now()) hint += " Everything is unlocked until " + fmtTime(l.allUnlockedUntil) + ".";
+    $("pinHint").textContent = hint;
+  }
+
+  function drawWeather(w) {
+    $("wxOn").checked = !!w.on;
+    if (document.activeElement !== $("wxPlace")) $("wxPlace").value = w.place || "";
+    $("wxNow").textContent = w.temp != null ? ("Now in " + w.place + ": " + w.temp + "°, " + (w.text || "")) : (w.error || "Weather shows on the TV in a minute or two.");
+    $("wxAlerts").innerHTML = (w.alerts || []).map(function (a) { return '<div class="alert">⚠ ' + esc(a) + "</div>"; }).join("");
+  }
+
+  function lockCall(path, extra) {
+    var body = Object.assign({ parentPin: $("parentPin").value.trim() }, extra || {});
+    $("lockMsg").textContent = "";
+    return post(path, body).then(function () { $("lockMsg").innerHTML = '<span class="ok">Done.</span>'; $("newParentPin").value = ""; refresh(); })
+      .catch(function (e) { $("lockMsg").innerHTML = '<span class="err">' + esc(e.message) + "</span>"; });
+  }
+  $("lockSave").onclick = function () {
+    var ids = Array.prototype.slice.call(document.querySelectorAll("#lockApps input:checked")).map(function (i) { return i.value; });
+    lockCall("/api/locks/save", { locked: ids, count: parseInt($("mathCount").value, 10) || 5, level: $("mathLevel").value,
+      minutes: parseInt($("unlockMin").value, 10) || 30, newParentPin: $("newParentPin").value.trim() });
+  };
+  $("unlockAll").onclick = function () { lockCall("/api/locks/unlock-all", { minutes: 60 }); };
+  $("lockNow").onclick = function () { lockCall("/api/locks/lock-now", {}); };
+
+  $("msgSend").onclick = function () {
+    var text = $("msgText").value.trim();
+    $("msgMsg").textContent = "";
+    if (!text) { $("msgMsg").innerHTML = '<span class="err">Type a message first.</span>'; return; }
+    try { localStorage.setItem("fh_from", $("msgFrom").value); } catch (e) {}
+    post("/api/message", { from: $("msgFrom").value, text: text })
+      .then(function () { $("msgText").value = ""; $("msgMsg").innerHTML = '<span class="ok">Sent to the TV.</span>'; refresh(); })
+      .catch(function (e) { $("msgMsg").innerHTML = '<span class="err">' + esc(e.message) + "</span>"; });
+  };
+  try { $("msgFrom").value = localStorage.getItem("fh_from") || ""; } catch (e) {}
+
+  $("wxSave").onclick = function () {
+    $("wxMsg").innerHTML = "Saving…";
+    post("/api/weather", { on: $("wxOn").checked, place: $("wxPlace").value })
+      .then(function (r) { $("wxMsg").innerHTML = '<span class="ok">Saved: ' + esc(r.place) + "</span>"; setTimeout(refresh, 3000); })
+      .catch(function (e) { $("wxMsg").innerHTML = '<span class="err">' + esc(e.message) + "</span>"; });
+  };
+
+  $("nightSave").onclick = function () {
+    post("/api/settings", { nightOn: $("nightOn").checked, nightStart: $("nightStart").value, nightEnd: $("nightEnd").value })
+      .then(function () { $("nightMsg").innerHTML = '<span class="ok">Saved.</span>'; })
+      .catch(function (e) { $("nightMsg").innerHTML = '<span class="err">' + esc(e.message) + "</span>"; });
+  };
 
   function post(path, body) {
     return api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

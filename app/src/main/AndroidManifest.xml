@@ -54,6 +54,12 @@
             android:name=".SetupActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".MathActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
         <!-- Brings Family Home back whenever the Google TV home screen opens -->
         <service
             android:name=".HomeWatchService"

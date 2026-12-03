@@ -102,6 +102,10 @@ class WebServer(private val ctx: Context) {
                         .put("calDays", Prefs.calendarDays)
                         .put("calendars", calendarsJson())
                         .put("reminders", remindersJson())
+                        .put("messages", messagesJson())
+                        .put("locks", locksJson())
+                        .put("weather", weatherJson())
+                        .put("night", JSONObject().put("on", Prefs.nightOn).put("start", Prefs.nightStart).put("end", Prefs.nightEnd))
                 )
             }
 
@@ -133,6 +137,9 @@ class WebServer(private val ctx: Context) {
                 if (j.has("name")) Prefs.greetingName = j.getString("name")
                 if (j.has("seconds")) Prefs.slideSeconds = j.getInt("seconds")
                 if (j.has("idle")) Prefs.idleSeconds = j.getInt("idle")
+                if (j.has("nightOn")) Prefs.nightOn = j.getBoolean("nightOn")
+                if (j.has("nightStart")) Prefs.nightStart = j.getString("nightStart")
+                if (j.has("nightEnd")) Prefs.nightEnd = j.getString("nightEnd")
                 if (j.has("calDays")) {
                     Prefs.calendarDays = j.getInt("calDays")
                     CalendarStore.rebuildSoon()
@@ -167,6 +174,56 @@ class WebServer(private val ctx: Context) {
                 sendJson(out, if (ok) 200 else 404, JSONObject().put("ok", ok))
             }
 
+            method == "POST" && path == "/api/message" -> {
+                val j = readJson(input, length)
+                MessageBoard.post(j.optString("from"), j.optString("text"))
+                sendJson(out, 200, JSONObject().put("ok", true))
+            }
+
+            method == "POST" && path == "/api/weather" -> {
+                val j = readJson(input, length)
+                if (j.has("on")) Prefs.weatherOn = j.getBoolean("on")
+                val place = j.optString("place").trim()
+                if (place.isNotEmpty() && place != Prefs.weatherPlace) {
+                    val (name, lat, lon) = WeatherStore.findPlace(place)
+                    Prefs.weatherPlace = name
+                    Prefs.weatherLat = lat
+                    Prefs.weatherLon = lon
+                }
+                WeatherStore.refreshNow()
+                sendJson(out, 200, JSONObject().put("ok", true).put("place", Prefs.weatherPlace))
+            }
+
+            // Kids lock: every change needs the parent PIN
+            path.startsWith("/api/locks/") && method == "POST" -> {
+                val j = readJson(input, length)
+                if (j.optString("parentPin") != Prefs.parentPin) {
+                    sendJson(out, 403, JSONObject().put("error", "Wrong parent PIN."))
+                    return
+                }
+                when (path) {
+                    "/api/locks/save" -> {
+                        val arr = j.optJSONArray("locked") ?: JSONArray()
+                        Prefs.lockedApps = (0 until arr.length()).map { arr.getString(it) }.toSet()
+                        if (j.has("count")) Prefs.mathCount = j.getInt("count")
+                        if (j.has("level")) Prefs.mathLevel = j.getString("level")
+                        if (j.has("minutes")) Prefs.unlockMinutes = j.getInt("minutes")
+                        val newPin = j.optString("newParentPin").filter { it.isDigit() }
+                        if (newPin.isNotEmpty()) {
+                            if (newPin.length < 4) throw IllegalArgumentException("The new parent PIN needs at least 4 digits.")
+                            Prefs.parentPin = newPin
+                        }
+                    }
+                    "/api/locks/unlock-all" -> Prefs.allUnlockedUntil = System.currentTimeMillis() + j.optInt("minutes", 60).coerceIn(5, 600) * 60_000L
+                    "/api/locks/lock-now" -> Prefs.lockAllNow()
+                    else -> {
+                        send(out, 404, "text/plain", "Not found".toByteArray())
+                        return
+                    }
+                }
+                sendJson(out, 200, JSONObject().put("ok", true))
+            }
+
             method == "GET" && path.startsWith("/photo/") -> {
                 val f = PhotoStore.file(path.removePrefix("/photo/"))
                 if (f == null) send(out, 404, "text/plain", "Not found".toByteArray())
@@ -199,6 +256,48 @@ class WebServer(private val ctx: Context) {
             )
         }
         return arr
+    }
+
+    private fun messagesJson(): JSONArray {
+        val arr = JSONArray()
+        MessageBoard.recent().take(10).forEach {
+            arr.put(JSONObject().put("from", it.from).put("text", it.text).put("time", it.time))
+        }
+        return arr
+    }
+
+    private fun locksJson(): JSONObject {
+        val pm = ctx.packageManager
+        val apps = JSONArray()
+        val launchable = android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_LEANBACK_LAUNCHER)
+        pm.queryIntentActivities(launchable, 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .filter { it.first != ctx.packageName && it.first !in Prefs.STOCK_LAUNCHERS }
+            .distinctBy { it.first }
+            .sortedBy { it.second.lowercase() }
+            .forEach { (pkg, label) -> apps.put(JSONObject().put("id", pkg).put("name", label)) }
+        val locked = JSONArray()
+        Prefs.lockedApps.forEach { locked.put(it) }
+        return JSONObject()
+            .put("apps", apps)
+            .put("locked", locked)
+            .put("count", Prefs.mathCount)
+            .put("level", Prefs.mathLevel)
+            .put("minutes", Prefs.unlockMinutes)
+            .put("ownParentPin", Prefs.hasOwnParentPin)
+            .put("allUnlockedUntil", Prefs.allUnlockedUntil)
+    }
+
+    private fun weatherJson(): JSONObject {
+        val w = WeatherStore.weather
+        val o = JSONObject().put("on", Prefs.weatherOn).put("place", Prefs.weatherPlace)
+        if (w != null) o.put("temp", w.temp).put("text", WeatherStore.describe(w.code, w.isDay).second)
+        val alerts = JSONArray()
+        WeatherStore.alerts.forEach { alerts.put(it.event) }
+        o.put("alerts", alerts)
+        WeatherStore.lastError?.let { o.put("error", it) }
+        return o
     }
 
     private fun remindersJson(): JSONArray {
@@ -252,6 +351,7 @@ class WebServer(private val ctx: Context) {
         val reason = when (code) {
             200 -> "OK"
             401 -> "Unauthorized"
+            403 -> "Forbidden"
             404 -> "Not Found"
             413 -> "Payload Too Large"
             else -> "Error"

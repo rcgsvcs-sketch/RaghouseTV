@@ -8,6 +8,8 @@ class FamilyApp : Application() {
         Prefs.init(this)
         PhotoStore.init(this)
         CalendarStore.init(this)
+        MessageBoard.init(this)
+        WeatherStore.start()
         WebServer(this).start()
     }
 }

@@ -19,6 +19,7 @@ data class AppEntry(
     val kind: TileKind,
     val banner: Drawable? = null,
     val icon: Drawable? = null,
+    val locked: Boolean = false,
 )
 
 class AppsAdapter(
@@ -51,7 +52,7 @@ class AppsAdapter(
     override fun onBindViewHolder(h: Holder, position: Int) {
         val item = items[position]
         val ctx = h.itemView.context
-        h.label.text = item.label
+        h.label.text = if (item.locked) "🔒 ${item.label}" else item.label
         h.itemView.contentDescription = item.label
 
         val bg = GradientDrawable().apply {

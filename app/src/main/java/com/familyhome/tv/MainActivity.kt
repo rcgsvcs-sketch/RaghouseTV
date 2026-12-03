@@ -49,6 +49,18 @@ class MainActivity : Activity() {
     private lateinit var ticker: View
     private lateinit var tickerText: TextView
     private lateinit var clockBlock: View
+    private lateinit var nightDim: View
+    private lateinit var weatherBlock: View
+    private lateinit var wxIcon: TextView
+    private lateinit var wxTemp: TextView
+    private lateinit var wxText: TextView
+    private lateinit var wxDays: TextView
+    private lateinit var messageCard: View
+    private lateinit var msgFrom: TextView
+    private lateinit var msgText: TextView
+    private var shownMessage: FamilyMessage? = null
+    private val alertedWx = HashSet<String>()
+    private var night = false
     private var lastTicker = ""
     private val alerted = HashSet<String>()
     private lateinit var adapter: AppsAdapter
@@ -66,18 +78,23 @@ class MainActivity : Activity() {
     private val slideTick = object : Runnable {
         override fun run() {
             nextPhoto()
-            handler.postDelayed(this, Prefs.slideSeconds * 1000L)
+            handler.postDelayed(this, Prefs.slideSeconds * 1000L * (if (night) 3 else 1))
         }
     }
     private val greetTick = object : Runnable {
         override fun run() {
             updateGreeting()
+            updateNight()
             updateTicker()
             handler.postDelayed(this, 30_000)
         }
     }
     private val idleTick = Runnable { enterPhotoMode() }
     private val hideToast = Runnable { toast.animate().alpha(0f).setDuration(300).start() }
+    private val hideMessageLater = Runnable { hideMessage() }
+
+    private val weatherChanged: () -> Unit = { updateWeather(); updateTicker() }
+    private val messageArrived: (FamilyMessage) -> Unit = { showMessage(it) }
 
     private val calendarChanged: () -> Unit = { updateTicker() }
     private val photosChanged: () -> Unit = {
@@ -88,6 +105,9 @@ class MainActivity : Activity() {
         if (key == "name") updateGreeting()
         if (key == "seconds" && resumed) restartSlideshow()
         if (key == "idle") resetIdle()
+        if (key == "nightOn" || key == "nightStart" || key == "nightEnd") updateNight()
+        if (key == "weatherOn") updateWeather()
+        if (key == "locked") loadApps()
     }
     private val packagesChanged = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) = loadApps()
@@ -110,6 +130,15 @@ class MainActivity : Activity() {
         ticker = findViewById(R.id.ticker)
         tickerText = findViewById(R.id.tickerText)
         clockBlock = findViewById(R.id.clockBlock)
+        nightDim = findViewById(R.id.nightDim)
+        weatherBlock = findViewById(R.id.weatherBlock)
+        wxIcon = findViewById(R.id.wxIcon)
+        wxTemp = findViewById(R.id.wxTemp)
+        wxText = findViewById(R.id.wxText)
+        wxDays = findViewById(R.id.wxDays)
+        messageCard = findViewById(R.id.messageCard)
+        msgFrom = findViewById(R.id.msgFrom)
+        msgText = findViewById(R.id.msgText)
 
         adapter = AppsAdapter(::openTile, ::toggleFront)
         appsList.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -126,6 +155,8 @@ class MainActivity : Activity() {
         ContextCompat.registerReceiver(this, packagesChanged, filter, ContextCompat.RECEIVER_EXPORTED)
         PhotoStore.addListener(photosChanged)
         CalendarStore.addListener(calendarChanged)
+        WeatherStore.addListener(weatherChanged)
+        MessageBoard.addListener(messageArrived)
         Prefs.prefs.registerOnSharedPreferenceChangeListener(prefsChanged)
 
         reloadPhotos()
@@ -135,6 +166,8 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         PhotoStore.removeListener(photosChanged)
         CalendarStore.removeListener(calendarChanged)
+        WeatherStore.removeListener(weatherChanged)
+        MessageBoard.removeListener(messageArrived)
         Prefs.prefs.unregisterOnSharedPreferenceChangeListener(prefsChanged)
         try { unregisterReceiver(packagesChanged) } catch (_: Exception) {}
         handler.removeCallbacksAndMessages(null)
@@ -145,10 +178,14 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        MessageBoard.homeVisible = true
         Prefs.bypassUntil = 0L
         exitPhotoMode(animate = false)
         updateGreeting()
+        updateNight()
+        updateWeather()
         updateTicker()
+        MessageBoard.unread?.let { if (shownMessage?.id != it.id) showMessage(it) }
         handler.removeCallbacks(greetTick)
         handler.postDelayed(greetTick, 30_000)
         restartSlideshow()
@@ -158,6 +195,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         resumed = false
+        MessageBoard.homeVisible = false
         handler.removeCallbacks(slideTick)
         handler.removeCallbacks(idleTick)
         handler.removeCallbacks(greetTick)
@@ -196,24 +234,30 @@ class MainActivity : Activity() {
             val end = item.end
             end == null || end.isAfter(now)
         }
-        val dp = resources.displayMetrics.density
-        val lp = clockBlock.layoutParams as android.widget.FrameLayout.LayoutParams
-        if (items.isEmpty()) {
+        val wxAlerts = if (Prefs.weatherOn) WeatherStore.alerts.filter { a -> a.ends?.isAfter(now) ?: true } else emptyList()
+        if (items.isEmpty() && wxAlerts.isEmpty()) {
             ticker.visibility = View.GONE
-            lp.topMargin = (30 * dp).toInt()
-            clockBlock.layoutParams = lp
+            setTopOffset(30)
             lastTicker = ""
             return
         }
         ticker.visibility = View.VISIBLE
-        lp.topMargin = (62 * dp).toInt()
-        clockBlock.layoutParams = lp
+        setTopOffset(62)
+        ticker.setBackgroundColor(if (wxAlerts.isNotEmpty()) 0xD9701515.toInt() else 0xB3070A12.toInt())
 
         val gold = getColor(R.color.accent)
         val soft = 0xB3FFFFFF.toInt()
         val sb = SpannableStringBuilder()
-        items.take(15).forEachIndexed { i, item ->
+        // Weather warnings always come first
+        wxAlerts.forEachIndexed { i, a ->
             if (i > 0) sb.append("        •        ")
+            val s0 = sb.length
+            sb.append("⚠  ").append(a.event)
+            sb.setSpan(StyleSpan(Typeface.BOLD), s0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            a.ends?.let { sb.append("  until ").append(it.withZoneSameInstant(ZoneId.systemDefault()).format(timeFmt)) }
+        }
+        items.take(15).forEachIndexed { i, item ->
+            if (i > 0 || wxAlerts.isNotEmpty()) sb.append("        •        ")
             val label = whenLabel(item, now)
             if (label.isNotEmpty()) {
                 val a = sb.length
@@ -228,6 +272,15 @@ class MainActivity : Activity() {
             val soon = start != null && !item.allDay && start.isBefore(now.plusMinutes(60))
             if (soon) sb.setSpan(ForegroundColorSpan(gold), t, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
+        // Pop-up for serious weather warnings
+        for (a in wxAlerts) {
+            val serious = a.severity == "Extreme" || a.severity == "Severe" || a.event.contains("Warning", true)
+            if (serious && alertedWx.add(a.id)) {
+                val until = a.ends?.let { " until " + it.withZoneSameInstant(ZoneId.systemDefault()).format(timeFmt) } ?: ""
+                showToast("⚠  ${a.event} for your area$until", 30_000)
+            }
+        }
+
         val plain = sb.toString() + items.count { e -> !e.allDay && e.start?.isBefore(now.plusMinutes(60)) == true }
         if (plain != lastTicker) {
             lastTicker = plain
@@ -245,6 +298,87 @@ class MainActivity : Activity() {
                 showToast("$inText:  ${item.title}  (${start.format(timeFmt)})", 20_000)
             }
         }
+    }
+
+    private fun setTopOffset(dpTop: Int) {
+        val px = (dpTop * resources.displayMetrics.density).toInt()
+        for (v in listOf(clockBlock, weatherBlock)) {
+            val lp = v.layoutParams as android.widget.FrameLayout.LayoutParams
+            if (lp.topMargin != px) {
+                lp.topMargin = px
+                v.layoutParams = lp
+            }
+        }
+    }
+
+    // ---------------- Weather ----------------
+
+    private fun updateWeather() {
+        val w = WeatherStore.weather
+        if (!Prefs.weatherOn || w == null) {
+            weatherBlock.visibility = View.GONE
+            return
+        }
+        weatherBlock.visibility = View.VISIBLE
+        val (icon, words) = WeatherStore.describe(w.code, w.isDay)
+        wxIcon.text = icon
+        wxTemp.text = "${w.temp}°"
+        wxText.text = listOf(words, Prefs.weatherPlace.substringBefore(",")).filter { it.isNotBlank() }.joinToString("  ·  ")
+        val today = java.time.LocalDate.now()
+        wxDays.text = w.days.take(4).joinToString("\n") { d ->
+            val name = if (d.date == today) "Today" else d.date.format(dayFmt)
+            val rain = if (d.rainChance >= 30) "   💧${d.rainChance}%" else ""
+            "$name   ${WeatherStore.describe(d.code).first}   ${d.high}° / ${d.low}°$rain"
+        }
+    }
+
+    // ---------------- Night mode ----------------
+
+    private fun updateNight() {
+        val n = Prefs.isNight()
+        val changed = n != night
+        night = n
+        applyDim()
+        (miniClock as TextView).textSize = if (night) 60f else 22f
+        if (changed) {
+            restartSlideshow()
+            resetIdle()
+        }
+    }
+
+    private fun applyDim() {
+        val target = when {
+            !night -> 0f
+            photoMode -> 0.6f
+            else -> 0.3f
+        }
+        nightDim.animate().alpha(target).setDuration(800).start()
+    }
+
+    // ---------------- Messages from the phone ----------------
+
+    private val msgTimeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+
+    private fun showMessage(m: FamilyMessage) {
+        shownMessage = m
+        val time = java.time.Instant.ofEpochMilli(m.time).atZone(ZoneId.systemDefault()).format(msgTimeFmt)
+        msgFrom.text = (if (m.from.isBlank()) "Family message" else "Message from ${m.from}") + "  ·  $time"
+        msgText.text = m.text
+        messageCard.alpha = 0f
+        messageCard.scaleX = 0.92f
+        messageCard.scaleY = 0.92f
+        messageCard.visibility = View.VISIBLE
+        messageCard.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(350).start()
+        handler.removeCallbacks(hideMessageLater)
+        handler.postDelayed(hideMessageLater, 30 * 60_000L)
+    }
+
+    private fun hideMessage() {
+        val m = shownMessage ?: return
+        MessageBoard.markRead(m.id)
+        shownMessage = null
+        handler.removeCallbacks(hideMessageLater)
+        messageCard.animate().alpha(0f).setDuration(250).withEndAction { messageCard.visibility = View.GONE }.start()
     }
 
     private fun whenLabel(item: TickerItem, now: ZonedDateTime): String {
@@ -368,6 +502,7 @@ class MainActivity : Activity() {
                     kind = TileKind.APP,
                     banner = banner,
                     icon = if (banner == null) ri.loadIcon(pm) else null,
+                    locked = info.packageName in Prefs.lockedApps,
                 )
             }
 
@@ -398,6 +533,14 @@ class MainActivity : Activity() {
         try {
             when (item.kind) {
                 TileKind.APP -> {
+                    if (Prefs.isLocked(item.id)) {
+                        startActivity(
+                            Intent(this, MathActivity::class.java)
+                                .putExtra(MathActivity.EXTRA_TARGET, item.id)
+                                .putExtra(MathActivity.EXTRA_LABEL, item.label)
+                        )
+                        return
+                    }
                     val launch = packageManager.getLeanbackLaunchIntentForPackage(item.id)
                         ?: packageManager.getLaunchIntentForPackage(item.id)
                     if (launch == null) {
@@ -406,6 +549,28 @@ class MainActivity : Activity() {
                         startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                 }
+                TileKind.SETUP, TileKind.SETTINGS, TileKind.STOCK_HOME ->
+                    if (Prefs.anyLocks) {
+                        // With the kids lock on, these need the parent PIN
+                        startActivity(
+                            Intent(this, MathActivity::class.java)
+                                .putExtra(MathActivity.EXTRA_TARGET, item.id)
+                                .putExtra(MathActivity.EXTRA_LABEL, item.label)
+                                .putExtra(MathActivity.EXTRA_PARENT_ONLY, true)
+                        )
+                    } else {
+                        openSpecial(item)
+                    }
+            }
+        } catch (e: Exception) {
+            showToast("Couldn't open ${item.label}")
+        }
+    }
+
+    private fun openSpecial(item: AppEntry) {
+        try {
+            when (item.kind) {
+                TileKind.APP -> {}
                 TileKind.SETUP -> startActivity(Intent(this, SetupActivity::class.java))
                 TileKind.SETTINGS -> startActivity(Intent(Settings.ACTION_SETTINGS))
                 TileKind.STOCK_HOME -> {
@@ -451,7 +616,7 @@ class MainActivity : Activity() {
 
     private fun resetIdle() {
         handler.removeCallbacks(idleTick)
-        val secs = Prefs.idleSeconds
+        val secs = if (night) 20 else Prefs.idleSeconds
         if (secs > 0 && resumed) handler.postDelayed(idleTick, secs * 1000L)
     }
 
@@ -459,6 +624,7 @@ class MainActivity : Activity() {
         if (photoMode) return
         photoMode = true
         fade(ui, 0f); fade(shadeTop, 0f); fade(shadeBottom, 0.35f); fade(miniClock, 1f)
+        applyDim()
     }
 
     private fun exitPhotoMode(animate: Boolean = true) {
@@ -469,6 +635,7 @@ class MainActivity : Activity() {
         } else {
             ui.alpha = 1f; shadeTop.alpha = 1f; shadeBottom.alpha = 1f; miniClock.alpha = 0f
         }
+        applyDim()
         if (!appsList.hasFocus()) focusFirstTile()
         resetIdle()
     }
@@ -476,6 +643,15 @@ class MainActivity : Activity() {
     private fun fade(v: View, to: Float) = v.animate().alpha(to).setDuration(600).start()
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (messageCard.visibility == View.VISIBLE && shownMessage != null) {
+            // First button press closes the message
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                hideMessage()
+                exitPhotoMode()
+                resetIdle()
+            }
+            return true
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (photoMode) {
                 // Any button just wakes the screen
