@@ -1,4 +1,4 @@
-package com.familyhome.tv
+package com.raghouse.tv
 
 import android.os.Handler
 import android.os.Looper
@@ -23,7 +23,7 @@ data class WeatherAlert(val id: String, val event: String, val headline: String,
  * Both are free and need no account.
  */
 object WeatherStore {
-    private const val TAG = "FamilyHomeWx"
+    private const val TAG = "RagHouseWx"
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
@@ -148,7 +148,7 @@ object WeatherStore {
         c.connectTimeout = 15_000
         c.readTimeout = 20_000
         // The Weather Service asks every app to identify itself
-        c.setRequestProperty("User-Agent", "FamilyHome-TV/1.0 (home screen app)")
+        c.setRequestProperty("User-Agent", "RagHouse-TV/1.0 (home screen app)")
         if (nws) c.setRequestProperty("Accept", "application/geo+json")
         try {
             if (c.responseCode !in 200..299) throw IllegalStateException("Weather server error ${c.responseCode}")

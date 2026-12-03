@@ -1,4 +1,4 @@
-package com.familyhome.tv
+package com.raghouse.tv
 
 import android.app.Activity
 import android.content.Intent

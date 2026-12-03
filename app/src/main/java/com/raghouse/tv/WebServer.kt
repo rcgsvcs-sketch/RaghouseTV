@@ -1,4 +1,4 @@
-package com.familyhome.tv
+package com.raghouse.tv
 
 import android.content.Context
 import android.util.Log
@@ -30,7 +30,7 @@ class WebServer(private val ctx: Context) {
     fun start() {
         if (running) return
         running = true
-        thread(name = "familyhome-web", isDaemon = true) {
+        thread(name = "raghouse-web", isDaemon = true) {
             while (running) {
                 try {
                     ServerSocket().use { ss ->
@@ -368,7 +368,7 @@ class WebServer(private val ctx: Context) {
     }
 
     companion object {
-        private const val TAG = "FamilyHomeWeb"
+        private const val TAG = "RagHouseWeb"
         private const val MAX_UPLOAD = 50L * 1024 * 1024
     }
 }

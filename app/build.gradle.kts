@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.familyhome.tv"
+    namespace = "com.raghouse.tv"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.familyhome.tv"
+        applicationId = "com.raghouse.tv"
         minSdk = 26
         targetSdk = 34
         versionCode = 1
@@ -18,10 +18,10 @@ android {
     // A fixed key so every new build installs right over the old one
     signingConfigs {
         create("family") {
-            storeFile = file("familyhome.jks")
-            storePassword = "familyhome"
-            keyAlias = "familyhome"
-            keyPassword = "familyhome"
+            storeFile = file("raghouse.jks")
+            storePassword = "raghouse"
+            keyAlias = "raghouse"
+            keyPassword = "raghouse"
         }
     }
 

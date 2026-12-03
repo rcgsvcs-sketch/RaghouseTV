@@ -1,4 +1,4 @@
-package com.familyhome.tv
+package com.raghouse.tv
 
 import android.content.Context
 import android.os.Handler
@@ -20,7 +20,7 @@ object MessageBoard {
     /** The newest message nobody has closed on the TV yet. */
     @Volatile var unread: FamilyMessage? = null
 
-    /** True while the Family Home screen is showing (it then shows the big card itself). */
+    /** True while the Rag House screen is showing (it then shows the big card itself). */
     @Volatile var homeVisible = false
 
     fun init(ctx: Context) {

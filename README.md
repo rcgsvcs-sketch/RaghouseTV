@@ -1,4 +1,4 @@
-# Family Home for Google TV (Onn 4K stick)
+# Rag House for Google TV (Onn 4K stick)
 
 This app replaces the regular home screen on your stick. Your family photos fade slowly in the background, with a big clock, the date and a greeting on top. Your apps sit in a row of big tiles along the bottom. Pressing the Home button, or turning on the TV, brings you here.
 
@@ -17,16 +17,16 @@ This app replaces the regular home screen on your stick. Your family photos fade
 
 ---
 
-## 1. Get the app file (FamilyHome.apk)
+## 1. Get the app file (RagHouse.apk)
 
 The app gets built on GitHub automatically:
-1. On github.com, signed in as **flhighers-collab**, create a new repository named **FamilyHomeTV**. It can be private.
+1. On github.com, signed in as **flhighers-collab**, create a new repository named **RagHouseTV**. It can be private.
 2. Upload everything in this folder to it, or ask Claude to push it for you.
-3. Open the **Actions** tab. About 5 minutes later, the "Build Family Home APK" run turns green.
+3. Open the **Actions** tab. About 5 minutes later, the "Build Rag House APK" run turns green.
 4. The app file is then at
-   `https://github.com/flhighers-collab/FamilyHomeTV/releases/latest/download/FamilyHome.apk`
+   `https://github.com/flhighers-collab/RagHouseTV/releases/latest/download/RagHouse.apk`
 
-   If the repository is private, download FamilyHome.apk from the **Releases** page and use a short link or "Send Files to TV" instead (see step 2).
+   If the repository is private, download RagHouse.apk from the **Releases** page and use a short link or "Send Files to TV" instead (see step 2).
 
 ## 2. Put it on the Onn stick
 
@@ -35,19 +35,19 @@ The app gets built on GitHub automatically:
 3. Allow it to install apps: go to Settings → Apps → Security & restrictions → **Unknown sources**, and turn on **Downloader**.
 4. Open Downloader, type the app link from step 1, and press **Go**. When asked, choose **Install**, then **Open**.
 
-   *Other way:* install **Send Files to TV** on the TV and on your phone, then send FamilyHome.apk from the phone.
+   *Other way:* install **Send Files to TV** on the TV and on your phone, then send RagHouse.apk from the phone.
 
-## 3. Make the Home button open Family Home (and turn on the kids lock)
+## 3. Make the Home button open Rag House (and turn on the kids lock)
 
-1. In Family Home, open the **Photos & setup** tile.
-2. Under "Open Family Home with the Home button", press **Turn it on**.
-3. Find **Family Home: Home button and kids lock** in the list and turn it on. Confirm.
+1. In Rag House, open the **Photos & setup** tile.
+2. Under "Open Rag House with the Home button", press **Turn it on**.
+3. Find **Rag House: Home button and kids lock** in the list and turn it on. Confirm.
 4. Press Home. You land on your family photos.
 
 If that switch is grayed out and says "restricted setting", run this once from a computer with ADB:
 ```
 adb connect <stick-IP>
-adb shell appops set com.familyhome.tv ACCESS_RESTRICTED_SETTINGS allow
+adb shell appops set com.raghouse.tv ACCESS_RESTRICTED_SETTINGS allow
 ```
 
 ## 4. Add your family photos from your phone
@@ -64,7 +64,7 @@ On that same page you can remove photos, change the name in the greeting, set ho
 1. On a **computer**, open **calendar.google.com**. On a phone, use the browser in "Desktop site" mode, because the Calendar app doesn't show this.
 2. Click the gear ⚙ → **Settings**. On the left, click your calendar under **Settings for my calendars**.
 3. Scroll to **Integrate calendar** and copy **Secret address in iCal format**.
-4. On the Family Home phone page, under **Google Calendar**, paste the address and tap **Add calendar**. Add a family or shared calendar the same way.
+4. On the Rag House phone page, under **Google Calendar**, paste the address and tap **Add calendar**. Add a family or shared calendar the same way.
 
 What you get:
 - An **UP NEXT** bar along the top of the TV that scrolls today's and the next couple of days' events. For example: *Today 5:00 PM Dentist • Tomorrow 9:00 AM Job walk • Sat Kids' game*.
@@ -79,7 +79,7 @@ Keep the secret address private, because anyone who has it can see that calendar
 ## 6. Send messages to the TV
 
 On the phone page, under **Send a message to the TV**, type who it's from and the message, then tap **Send to TV**. For example: "Dinner at 7, everybody downstairs".
-- On the Family Home screen, it shows as a big card until someone presses a button.
+- On the Rag House screen, it shows as a big card until someone presses a button.
 - If someone is watching a show, a short notice pops up over it, and the big card is waiting when they come back home.
 - The last 10 messages are listed on the phone page.
 
@@ -117,7 +117,7 @@ Press any button to bring the menu back. It stays a little dimmed.
 
 ## Optional: remove the regular Google TV home completely
 
-Step 3 is the safe way, and it's all most people need. The regular Google TV screen may flash for a split second before Family Home appears. To get rid of that flash, you can switch off Google's home screen with ADB:
+Step 3 is the safe way, and it's all most people need. The regular Google TV screen may flash for a split second before Rag House appears. To get rid of that flash, you can switch off Google's home screen with ADB:
 ```
 adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
 adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
@@ -131,5 +131,5 @@ This also turns off Google TV's "For you" recommendations. A big Google TV updat
 
 ## For later
 
-- **Change the app:** edit the code, push to GitHub, and a new FamilyHome.apk is built. Install it over the old one with Downloader. It's signed with the same key every time, so your photos and settings stay.
+- **Change the app:** edit the code, push to GitHub, and a new RagHouse.apk is built. Install it over the old one with Downloader. It's signed with the same key every time, so your photos and settings stay.
 - **Code layout:** `MainActivity.kt` is the home screen, `WebServer.kt` the phone page, `PhotoStore.kt` the photo handling, `HomeWatchService.kt` the Home button takeover, and `SetupActivity.kt` the setup screen.

@@ -1,4 +1,4 @@
-package com.familyhome.tv
+package com.raghouse.tv
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -6,7 +6,7 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 import kotlin.random.Random
 
-/** All saved settings for Family Home. */
+/** All saved settings for Rag House. */
 object Prefs {
     private lateinit var sp: SharedPreferences
 
@@ -19,7 +19,7 @@ object Prefs {
         "com.hulu.livingroomplus",            // Hulu
     )
 
-    /** The built-in home screens Family Home stands in for. */
+    /** The built-in home screens Rag House stands in for. */
     val STOCK_LAUNCHERS = setOf(
         "com.google.android.apps.tv.launcherx", // Google TV
         "com.google.android.tvlauncher",        // Android TV
@@ -30,7 +30,7 @@ object Prefs {
 
     fun init(ctx: Context) {
         if (::sp.isInitialized) return
-        sp = ctx.applicationContext.getSharedPreferences("familyhome", Context.MODE_PRIVATE)
+        sp = ctx.applicationContext.getSharedPreferences("raghouse", Context.MODE_PRIVATE)
         if (!sp.contains("pin")) {
             sp.edit().putString("pin", String.format("%04d", Random.nextInt(10000))).apply()
         }

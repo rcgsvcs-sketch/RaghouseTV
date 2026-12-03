@@ -1,4 +1,4 @@
-package com.familyhome.tv
+package com.raghouse.tv
 
 import android.app.Activity
 import android.content.ComponentName
@@ -36,7 +36,7 @@ class SetupActivity : Activity() {
             setBackgroundColor(Color.parseColor("#0B0F1A"))
             setPadding(dp(56), dp(36), dp(56), dp(28))
         }
-        root.addView(text("Family Home setup", 30f, bold = true))
+        root.addView(text("Rag House setup", 30f, bold = true))
 
         val columns = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -65,13 +65,13 @@ class SetupActivity : Activity() {
         val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         columns.addView(right, LinearLayout.LayoutParams(0, -1, 1f))
         right.addView(text("2. Home button and kids lock", 20f, bold = true, color = ACCENT))
-        right.addView(text("This makes the Home button, and turning on the TV, bring you here instead of the regular Google TV screen. It also makes the kids math lock work everywhere, even from search and voice.\n\nPress the button below, find \"Family Home: Home button and kids lock\" in the list, and turn it on.", 15f, color = SOFT).apply { setPadding(0, dp(8), 0, dp(14)) })
+        right.addView(text("This makes the Home button, and turning on the TV, bring you here instead of the regular Google TV screen. It also makes the kids math lock work everywhere, even from search and voice.\n\nPress the button below, find \"Rag House: Home button and kids lock\" in the list, and turn it on.", 15f, color = SOFT).apply { setPadding(0, dp(8), 0, dp(14)) })
         homeStatus = text("", 17f, bold = true)
         right.addView(homeStatus)
         homeButton = button("Turn it on") { openAccessibilitySettings() }
         right.addView(homeButton, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
 
-        val back = button("Back to Family Home") { finish() }
+        val back = button("Back to Rag House") { finish() }
         root.addView(back, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
 
         setContentView(root)

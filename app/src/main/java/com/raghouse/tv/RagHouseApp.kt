@@ -1,8 +1,8 @@
-package com.familyhome.tv
+package com.raghouse.tv
 
 import android.app.Application
 
-class FamilyApp : Application() {
+class RagHouseApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)

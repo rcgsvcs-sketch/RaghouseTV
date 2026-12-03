@@ -1,4 +1,4 @@
-package com.familyhome.tv
+package com.raghouse.tv
 
 import android.content.Context
 import android.os.Handler
@@ -42,7 +42,7 @@ data class CalStatus(val name: String?, val lastSync: Long, val events: Int, val
  * reminders, and keeps a list of what's coming up for the scrolling bar.
  */
 object CalendarStore {
-    private const val TAG = "FamilyHomeCal"
+    private const val TAG = "RagHouseCal"
     private const val SYNC_MINUTES = 15L
 
     private lateinit var appCtx: Context
@@ -125,7 +125,7 @@ object CalendarStore {
             c.connectTimeout = 20_000
             c.readTimeout = 30_000
             c.instanceFollowRedirects = true
-            c.setRequestProperty("User-Agent", "FamilyHome/1.0")
+            c.setRequestProperty("User-Agent", "RagHouse/1.0")
             try {
                 val code = c.responseCode
                 if (code in 300..399) {

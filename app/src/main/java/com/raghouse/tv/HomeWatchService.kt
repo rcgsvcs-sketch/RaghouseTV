@@ -1,4 +1,4 @@
-package com.familyhome.tv
+package com.raghouse.tv
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
@@ -6,7 +6,7 @@ import android.view.accessibility.AccessibilityEvent
 
 /**
  * 1. When the regular Google TV home screen comes up (Home button, or turning
- *    the TV on), this opens Family Home in its place.
+ *    the TV on), this opens Rag House in its place.
  * 2. When a locked app opens from anywhere (search, voice, the Google TV
  *    screen), this puts the math questions in front of it.
  * It only looks at which app's screen opened; it reads nothing on the screen.
