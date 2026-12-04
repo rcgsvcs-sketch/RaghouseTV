@@ -407,7 +407,7 @@
   function drawSecurity(sec) {
     var st = sec.running ? "Checking your network… " + (sec.progress || 0) + "%" :
       (sec.last ? "Last checked " + fmtTime(sec.last) : "Not checked yet.");
-    $("secStatus").textContent = st + " · " + (sec.phones || 0) + " phone(s) signed in";
+    $("secStatus").textContent = st + " · " + (sec.phones || 0) + " phone(s) signed in" + (sec.tvPin ? " · TV PIN: " + sec.tvPin : "");
     $("secScan").disabled = !!sec.running;
     $("secFindings").innerHTML = (sec.findings || []).map(function (f) {
       return '<div class="finding"><span class="lvl ' + esc(f.level) + '"></span><div><b>' + esc(f.title) + '</b><div class="meta">' + esc(f.advice) + "</div></div></div>";

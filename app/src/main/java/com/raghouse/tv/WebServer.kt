@@ -393,6 +393,8 @@ class WebServer(private val ctx: Context) {
 
     private fun securityJson(): JSONObject {
         val f = JSONArray()
+        // A phone that's already signed in may see the TV PIN, so a parent locked
+        // out of the TV's setup screen can still find it
         NetworkAudit.findings().forEach {
             f.put(JSONObject().put("level", it.level).put("title", it.title).put("advice", it.advice))
         }
@@ -407,6 +409,7 @@ class WebServer(private val ctx: Context) {
         val ev = JSONArray()
         SecurityLog.recent(15).forEach { ev.put(JSONObject().put("time", it.time).put("text", it.text)) }
         return JSONObject()
+            .put("tvPin", Prefs.pin)
             .put("running", NetworkAudit.running)
             .put("progress", NetworkAudit.progress)
             .put("last", NetworkAudit.lastScan())

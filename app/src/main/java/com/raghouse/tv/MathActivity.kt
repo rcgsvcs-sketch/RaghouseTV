@@ -191,7 +191,7 @@ class MathActivity : Activity() {
         if (show) {
             val grid = pinBox.getChildAt(2) as GridLayout
             grid.getChildAt(0).requestFocus()
-            val which = if (Prefs.hasOwnParentPin) "your parent PIN" else "the 6-digit TV PIN from Photos & setup (no parent PIN set yet)"
+            val which = if (Prefs.hasOwnParentPin) "your parent PIN" else "the 6-digit TV PIN (no parent PIN set yet; a signed-in phone shows it under Security)"
             progress.text = if (parentOnly) "Type $which, then OK" else "Parents: type $which, then OK"
         } else {
             progress.text = "Question ${solved + 1} of $needed"
