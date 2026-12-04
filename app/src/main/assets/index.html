@@ -53,23 +53,55 @@
   .finding:first-child { border-top:0; }
   .tag { font-size:12px; padding:2px 7px; border-radius:6px; background:#262E44; color:var(--soft); margin-left:6px; }
   .tag.new { background:#7a4a12; color:#fff; }
+  /* Remote */
+  #remote { text-align:center; }
+  .pad { display:grid; grid-template-columns:repeat(3, 84px); grid-template-rows:repeat(3, 84px); gap:10px; justify-content:center; margin:6px auto 18px; }
+  .pad button, .keys button { padding:0; font-size:26px; border-radius:18px; background:#262E44; color:var(--text); touch-action:manipulation; -webkit-user-select:none; user-select:none; }
+  .pad button:active, .keys button:active { background:var(--accent); color:#1A1406; transform:scale(.96); }
+  .pad .ok { background:var(--accent); color:#1A1406; font-size:20px; border-radius:50%; }
+  .keys { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; max-width:272px; margin:0 auto 10px; }
+  .keys button { height:58px; font-size:17px; font-weight:600; }
+  .launch { display:flex; gap:8px; overflow-x:auto; padding:4px 0 2px; margin-top:6px; -webkit-overflow-scrolling:touch; }
+  .launch button { flex:none; padding:10px 14px; font-size:14px; background:#262E44; color:var(--text); border-radius:10px; }
+  #remoteMsg { min-height:1.4em; margin:8px 0 0; font-size:14px; }
+  #settingsToggle { width:100%; margin-bottom:16px; }
   .alert { background:#5a1515; border:1px solid #a33; color:#fff; padding:10px 12px; border-radius:10px; margin-top:10px; }
 </style>
 </head>
 <body>
 <main>
   <h1>Rag <span>House</span></h1>
-  <p class="sub">Add photos to the TV and change its settings from here. <button id="signOut" class="ghost" style="padding:6px 12px;font-size:13px;margin-left:6px">Sign out</button></p>
+  <p class="sub">Your TV remote, photos and settings. <button id="signOut" class="ghost" style="padding:6px 12px;font-size:13px;margin-left:6px">Sign out</button></p>
 
   <section id="pinBox">
     <h2>Enter the TV's PIN</h2>
     <p class="sub" style="margin:0 0 10px">It's on the TV: open the <b>Photos &amp; setup</b> tile.</p>
+    <p class="sub" style="margin:0 0 10px;font-size:14px">You only do this once on this phone. After that it opens straight to the remote.</p>
     <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN from the TV" autocomplete="off">
     <p id="pinMsg" class="err"></p>
     <button id="pinGo">Continue</button>
   </section>
 
   <div id="app" class="hidden">
+    <section id="remote">
+      <h2>Remote</h2>
+      <div class="pad">
+        <span></span><button data-key="up" aria-label="Up">▲</button><span></span>
+        <button data-key="left" aria-label="Left">◀</button><button data-key="ok" class="ok">OK</button><button data-key="right" aria-label="Right">▶</button>
+        <span></span><button data-key="down" aria-label="Down">▼</button><span></span>
+      </div>
+      <div class="keys">
+        <button data-key="back">↩ Back</button><button data-key="home">⌂ Home</button><button data-key="playpause">⏯</button>
+        <button data-key="rewind">⏪</button><button data-key="mute">🔇</button><button data-key="forward">⏩</button>
+        <button data-key="voldown">Vol −</button><span></span><button data-key="volup">Vol +</button>
+      </div>
+      <div id="launch" class="launch"></div>
+      <p id="remoteMsg"></p>
+    </section>
+
+    <button id="settingsToggle" class="ghost">⚙ Photos, messages &amp; settings</button>
+
+    <div id="settings" class="hidden">
     <section>
       <h2>Send a message to the TV</h2>
       <p class="sub" style="margin:0">It pops up big on the TV. If someone's watching a show, a short notice shows over it.</p>
@@ -194,6 +226,7 @@
       </div>
       <p style="margin-top:16px"><button id="save">Save settings</button> <span id="saveMsg"></span></p>
     </section>
+    </div>
   </div>
 </main>
 
@@ -230,6 +263,7 @@
     drawLocks(state.locks || {});
     drawWeather(state.weather || {});
     drawSecurity(state.security || {});
+    drawRemote(state.remote || {}, (state.locks || {}).apps || []);
     var n = state.night || {};
     $("nightOn").checked = !!n.on; $("nightStart").value = n.start || "22:00"; $("nightEnd").value = n.end || "06:00";
   }
@@ -430,6 +464,57 @@
 
   function refresh() { return api("/api/state").then(showApp); }
 
+  // ---- Remote ----
+  var remoteReady = true;
+  function drawRemote(r, apps) {
+    remoteReady = !!r.ready;
+    var msg = $("remoteMsg");
+    if (!r.ready) {
+      msg.innerHTML = '<span class="err">To use the arrows, OK, Back and Home, turn on <b>Home button and kids lock</b> on the TV (Photos &amp; setup tile). Play, pause and volume work now.</span>';
+    } else if (msg.dataset.sticky !== "1") {
+      msg.textContent = "";
+    }
+    var box = $("launch");
+    if (box.dataset.n === String(apps.length)) return;
+    box.dataset.n = String(apps.length);
+    box.innerHTML = "";
+    apps.forEach(function (a) {
+      var b = document.createElement("button");
+      b.textContent = a.name;
+      b.onclick = function () { send({ open: a.id }); };
+      box.appendChild(b);
+    });
+  }
+  function send(body) {
+    var msg = $("remoteMsg");
+    return api("/api/remote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function () { if (remoteReady) { msg.dataset.sticky = ""; msg.textContent = ""; } })
+      .catch(function (e) {
+        if (e.status === 401) { showSignIn(); return; }
+        msg.dataset.sticky = "1";
+        msg.innerHTML = '<span class="err">' + esc(e.message) + '</span>';
+      });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-key]"), function (b) {
+    var key = b.getAttribute("data-key"), timer = null, rep = null;
+    var repeats = /^(up|down|left|right|volup|voldown)$/.test(key);
+    function stop() { clearTimeout(timer); clearInterval(rep); timer = rep = null; }
+    b.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      if (navigator.vibrate) { try { navigator.vibrate(15); } catch (x) {} }
+      send({ key: key });
+      // Hold an arrow or volume button to keep pressing it
+      if (repeats) timer = setTimeout(function () { rep = setInterval(function () { send({ key: key }); }, 180); }, 450);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { b.addEventListener(ev, stop); });
+    b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  });
+  $("settingsToggle").onclick = function () {
+    var open = $("settings").classList.toggle("hidden") === false;
+    this.textContent = open ? "Hide settings" : "⚙ Photos, messages & settings";
+    if (open) $("settings").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   function tryPin() {
     var typed = $("pin").value.trim();
     $("pinMsg").textContent = "";
@@ -440,6 +525,7 @@
   function showSignIn() {
     $("app").classList.add("hidden");
     $("pinBox").classList.remove("hidden");
+    $("pin").focus();
   }
   $("signOut").onclick = function () {
     api("/api/logout", { method: "POST" }).then(showSignIn, showSignIn);

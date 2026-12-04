@@ -19,7 +19,8 @@ fun sameSecret(a: String?, b: String?): Boolean {
  * cookie the page's own scripts can't read. The PIN itself is never stored on the phone.
  */
 object Sessions {
-    private const val DAYS = 30L
+    /** A phone stays signed in this long after its last visit */
+    const val DAYS = 365L
     private val random = SecureRandom()
 
     private fun load(): JSONObject = try {
@@ -51,6 +52,21 @@ object Sessions {
         if (token.isNullOrBlank() || token.length != 64) return false
         val expires = load().optLong(hash(token), 0L)
         return expires > System.currentTimeMillis()
+    }
+
+    /** Each visit pushes the sign-in out again, so a phone in use never gets asked twice. */
+    @Synchronized
+    fun renew(token: String?) {
+        if (token.isNullOrBlank()) return
+        val all = load()
+        val key = hash(token)
+        val now = System.currentTimeMillis()
+        if (all.optLong(key, 0L) <= now) return
+        // Only rewrite when it's more than a day old, to keep storage writes rare
+        if (all.optLong(key) - now < (DAYS - 1) * 86_400_000L) {
+            all.put(key, now + DAYS * 86_400_000L)
+            Prefs.prefs.edit().putString("sessions", all.toString()).apply()
+        }
     }
 
     @Synchronized

@@ -9,9 +9,31 @@ import android.view.accessibility.AccessibilityEvent
  *    the TV on), this opens Rag House in its place.
  * 2. When a locked app opens from anywhere (search, voice, the Google TV
  *    screen), this puts the math questions in front of it.
+ * 3. Presses the phone remote's arrows, OK, Back and Home buttons.
  * It only looks at which app's screen opened; it reads nothing on the screen.
  */
 class HomeWatchService : AccessibilityService() {
+    companion object {
+        /** Set while the service is on, so the phone remote can press buttons through it */
+        @Volatile
+        var instance: HomeWatchService? = null
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        if (instance === this) instance = null
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
     private var lastHome = 0L
     private var lastGate = 0L
     private var lastGatePkg = ""

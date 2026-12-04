@@ -134,6 +134,9 @@ class WebServer(private val ctx: Context) {
         return h == "$ip:${Prefs.PORT}" || h == "localhost:${Prefs.PORT}" || h == "127.0.0.1:${Prefs.PORT}"
     }
 
+    private fun sessionCookie(token: String?): String =
+        "Set-Cookie: rh_session=$token; Path=/; Max-Age=${Sessions.DAYS * 86_400}; HttpOnly; SameSite=Strict\r\n"
+
     private fun cookie(header: String?, name: String): String? =
         header?.split(";")?.map { it.trim() }?.firstOrNull { it.startsWith("$name=") }?.substringAfter("=")
 
@@ -162,7 +165,7 @@ class WebServer(private val ctx: Context) {
                 SecurityLog.add("Phone signed in from $client")
                 send(
                     out, 200, "application/json; charset=utf-8", JSONObject().put("ok", true).toString().toByteArray(),
-                    extraHeaders = "Set-Cookie: rh_session=$newToken; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict\r\n",
+                    extraHeaders = sessionCookie(newToken),
                 )
             }
 
@@ -177,11 +180,25 @@ class WebServer(private val ctx: Context) {
             (path.startsWith("/api/") || path.startsWith("/photo/")) && !signedIn ->
                 sendJson(out, 401, JSONObject().put("error", "Please sign in with the TV's PIN."))
 
+            // Phone remote: one button press, or open an app
+            method == "POST" && path == "/api/remote" -> {
+                val j = readJson(input, length)
+                val key = j.optString("key")
+                val app = j.optString("open")
+                val problem = when {
+                    app.isNotEmpty() -> Remote.open(ctx, app)
+                    key in Remote.KEYS -> Remote.press(ctx, key)
+                    else -> "Unknown button."
+                }
+                if (problem == null) sendJson(out, 200, JSONObject().put("ok", true))
+                else sendJson(out, 409, JSONObject().put("error", problem))
+            }
+
             method == "GET" && path == "/api/state" -> {
                 val photos = JSONArray()
                 PhotoStore.list().forEach { photos.put(it.name) }
-                sendJson(
-                    out, 200, JSONObject()
+                Sessions.renew(token)
+                val body = JSONObject()
                         .put("photos", photos)
                         .put("name", Prefs.greetingName)
                         .put("seconds", Prefs.slideSeconds)
@@ -194,7 +211,10 @@ class WebServer(private val ctx: Context) {
                         .put("weather", weatherJson())
                         .put("night", JSONObject().put("on", Prefs.nightOn).put("start", Prefs.nightStart).put("end", Prefs.nightEnd))
                         .put("security", securityJson())
-                )
+                        .put("remote", JSONObject()
+                            .put("ready", HomeWatchService.instance != null)
+                            .put("arrowsEverywhere", android.os.Build.VERSION.SDK_INT >= 33))
+                send(out, 200, "application/json; charset=utf-8", body.toString().toByteArray(), extraHeaders = sessionCookie(token))
             }
 
             method == "POST" && path == "/api/upload" -> {

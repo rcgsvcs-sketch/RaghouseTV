@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Rag House</string>
     <string name="home_watch_label">Rag House: Home button and kids lock</string>
-    <string name="home_watch_desc">Opens Rag House whenever the regular Google TV home screen comes up, so the Home button and power-on bring you to your family photos. It also asks the math questions when a locked app is opened from anywhere. It only watches which app is open and reads nothing on screen.</string>
+    <string name="home_watch_desc">Opens Rag House whenever the regular Google TV home screen comes up, so the Home button and power-on bring you to your family photos. It also asks the math questions when a locked app is opened from anywhere, and lets the Rag House phone remote press the arrows, OK, Back and Home. It only watches which app is open and reads nothing on screen.</string>
 </resources>

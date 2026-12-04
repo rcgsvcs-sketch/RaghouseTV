@@ -42,6 +42,10 @@ class MainActivity : Activity() {
     companion object {
         /** Icons per row, like the Apple TV home screen */
         const val COLUMNS = 5
+
+        /** Rag House while it's on screen, so the phone remote can press keys in it */
+        @Volatile
+        var current: MainActivity? = null
     }
 
     private lateinit var photoA: ImageView
@@ -205,12 +209,14 @@ class MainActivity : Activity() {
         try { unregisterReceiver(packagesChanged) } catch (_: Exception) {}
         handler.removeCallbacksAndMessages(null)
         worker.shutdownNow()
+        if (current === this) current = null
         super.onDestroy()
     }
 
     override fun onResume() {
         super.onResume()
         resumed = true
+        current = this
         MessageBoard.homeVisible = true
         Prefs.bypassUntil = 0L
         exitPhotoMode(animate = false)
@@ -228,6 +234,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         resumed = false
+        if (current === this) current = null
         MessageBoard.homeVisible = false
         handler.removeCallbacks(slideTick)
         handler.removeCallbacks(idleTick)

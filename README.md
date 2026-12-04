@@ -12,6 +12,7 @@ This app replaces the regular home screen on your stick with one styled like the
 - **Kids math lock:** locked apps ask math questions first. A parent PIN skips them.
 - **Weather** in the corner, with **storm warnings** for your area in a red bar.
 - **Night mode** dims the screen on a schedule and shows a big clock.
+- **Phone remote:** the phone page opens straight to a remote with arrows, OK, Back, Home, play/pause, volume and one-tap app buttons. Settings are one tap below it.
 - **Network check** finds the devices on your Wi-Fi, flags risky settings and new devices, and checks itself nightly.
 - **Locked down:** the phone page needs a 6-digit PIN with lockouts after wrong tries. See SECURITY.md for the full audit.
 - Scrolls your **Google Calendar** events and your own reminders across the top of the screen, with a pop-up 15 minutes before each event.
@@ -122,7 +123,7 @@ Open the **Network check** tile (it has a shield on it), or the **Security & net
 - Problems are color-coded red, orange, yellow or green, and each one says what to do in plain words.
 - **New devices:** the first check learns what's normal. After that, any new device is flagged and you get a pop-up on the TV. Tap **Mark all devices as known** once you recognize them.
 - It checks by itself every night around 3 AM. When problems turn up, the tile shows a count, like "Network check (2)".
-- **Signing in from phones:** the phone page asks for the TV's PIN once, and then that phone stays signed in for 30 days. On the TV's Photos & setup screen, **New PIN** changes the PIN and signs everyone out, and **Sign out all phones** does just that. After 5 wrong PINs a phone is locked out for a while.
+- **Signing in from phones:** the phone page asks for the TV's PIN once, and then that phone stays signed in. Each visit keeps it signed in for another year, so a phone you use never gets asked again. On the TV's Photos & setup screen, **New PIN** changes the PIN and signs everyone out, and **Sign out all phones** does just that. After 5 wrong PINs a phone is locked out for a while.
 - While the kids lock is on, Settings and the Play Store need the parent PIN too, so the lock can't be switched off or Rag House removed.
 
 Only scan networks you own. Full details are in **SECURITY.md**.
