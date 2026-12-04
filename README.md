@@ -22,11 +22,11 @@ This app replaces the regular home screen on your stick with one styled like the
 ## 1. Get the app file (RagHouse.apk)
 
 The app gets built on GitHub automatically:
-1. On github.com, signed in as **flhighers-collab**, create a new repository named **RagHouseTV**. It can be private.
+1. On github.com, signed in as **rcgsvcs-sketch**, create a new repository named **RagHouseTV**. It can be private.
 2. Upload everything in this folder to it, or ask Claude to push it for you.
 3. Open the **Actions** tab. About 5 minutes later, the "Build Rag House APK" run turns green.
 4. The app file is then at
-   `https://github.com/flhighers-collab/RagHouseTV/releases/latest/download/RagHouse.apk`
+   `https://github.com/rcgsvcs-sketch/RaghouseTV/releases/latest/download/RagHouse.apk`
 
    If the repository is private, download RagHouse.apk from the **Releases** page and use a short link or "Send Files to TV" instead (see step 2).
 
