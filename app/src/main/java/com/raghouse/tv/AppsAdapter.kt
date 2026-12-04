@@ -31,7 +31,7 @@ class AppsAdapter(
 ) : RecyclerView.Adapter<AppsAdapter.Holder>() {
 
     private var items: List<AppEntry> = emptyList()
-    private val colors = intArrayOf(0xFF1C2233.toInt(), 0xFF23304A.toInt(), 0xFF2B2440.toInt(), 0xFF1E3A3A.toInt(), 0xFF3A2A22.toInt())
+    private val tileColors = intArrayOf(0xFF1C2233.toInt(), 0xFF23304A.toInt(), 0xFF2B2440.toInt(), 0xFF1E3A3A.toInt(), 0xFF3A2A22.toInt())
 
     init {
         setHasStableIds(true)
@@ -62,7 +62,7 @@ class AppsAdapter(
 
         h.card.background = GradientDrawable().apply {
             cornerRadius = 14f * density
-            setColor(colors[position % colors.size])
+            setColor(tileColors[position % tileColors.size])
         }
         h.card.clipToOutline = true
 
