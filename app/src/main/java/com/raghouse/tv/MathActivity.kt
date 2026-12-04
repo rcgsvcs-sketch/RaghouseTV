@@ -182,7 +182,7 @@ class MathActivity : Activity() {
 
     private fun showPinPad(show: Boolean) {
         pinTyped = ""
-        pinDots.text = "____"
+        pinDots.text = "– – – – – –"
         quizBox.visibility = if (show) View.GONE else View.VISIBLE
         pinBox.visibility = if (show) View.VISIBLE else View.GONE
         parentButton.text = if (show) "Back to the questions" else "Parent PIN"
@@ -191,7 +191,8 @@ class MathActivity : Activity() {
         if (show) {
             val grid = pinBox.getChildAt(2) as GridLayout
             grid.getChildAt(0).requestFocus()
-            progress.text = if (parentOnly) "Type the parent PIN" else "Parents: type your PIN to skip the questions"
+            val which = if (Prefs.hasOwnParentPin) "your parent PIN" else "the 6-digit TV PIN from Photos & setup (no parent PIN set yet)"
+            progress.text = if (parentOnly) "Type $which, then OK" else "Parents: type $which, then OK"
         } else {
             progress.text = "Question ${solved + 1} of $needed"
             (0 until choicesRow.childCount).map { choicesRow.getChildAt(it) }.firstOrNull { it.isEnabled }?.requestFocus()
@@ -214,13 +215,13 @@ class MathActivity : Activity() {
                     pinTyped = ""
                     LoginGuard.failed(TV_PAD, "parent PIN on the TV")
                     progress.setTextColor(BAD)
-                    progress.text = "That PIN isn't right"
+                    progress.text = if (Prefs.hasOwnParentPin) "That PIN isn't right" else "Not right. Use the 6-digit TV PIN from Photos & setup"
                     handler.postDelayed({ progress.setTextColor(ACCENT) }, 1500)
                 }
             }
             else -> if (pinTyped.length < 8) pinTyped += k
         }
-        pinDots.text = if (pinTyped.isEmpty()) "____" else "•".repeat(pinTyped.length)
+        pinDots.text = if (pinTyped.isEmpty()) "– – – – – –" else "•".repeat(pinTyped.length)
     }
 
     // ---------------- Finish ----------------
