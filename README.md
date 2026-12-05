@@ -132,6 +132,10 @@ Only scan networks you own. Full details are in **SECURITY.md**.
 
 ## Optional: remove the regular Google TV home completely
 
+**Easiest way, no computer:** turn on USB debugging (Settings → System → Developer options; if you don't see Developer options, go to System → About and press OK on "Android TV OS build" 7 times). Then open **Photos & setup** in Rag House and press **Turn off Google TV home** under "3. Skip Google TV completely". On the TV, check "Always allow" and press OK when it asks "Allow USB debugging?". Rag House turns off Google's home screen and then turns USB debugging back off. The same button turns it back on. Turn Google's home back on before you ever uninstall Rag House.
+
+The commands below do the same thing from a computer.
+
 Step 3 is the safe way, and it's all most people need. The regular Google TV screen may flash for a split second before Rag House appears. To get rid of that flash, you can switch off Google's home screen with ADB:
 ```
 adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx

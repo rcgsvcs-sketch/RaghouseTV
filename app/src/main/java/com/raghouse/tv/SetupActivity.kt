@@ -19,6 +19,11 @@ import com.google.zxing.qrcode.QRCodeWriter
 
 /** Shows how to add photos from a phone, and turns on the Home button takeover. */
 class SetupActivity : Activity() {
+    companion object {
+        const val GOOGLE_HOME = "com.google.android.apps.tv.launcherx"
+        const val GOOGLE_SETUP = "com.google.android.tungsten.setupwraith"
+    }
+
     private lateinit var homeStatus: TextView
     private lateinit var homeButton: Button
     private lateinit var addressText: TextView
@@ -26,6 +31,9 @@ class SetupActivity : Activity() {
     private lateinit var qr: ImageView
     private lateinit var pinText: TextView
     private lateinit var phonesText: TextView
+    private lateinit var googleStatus: TextView
+    private lateinit var googleButton: Button
+    @Volatile private var working = false
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -80,13 +88,22 @@ class SetupActivity : Activity() {
 
         // Right: Home button takeover
         val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        columns.addView(right, LinearLayout.LayoutParams(0, -1, 1f))
+        // Scrolls if the TV's screen is too short for everything on the right
+        val rightScroll = android.widget.ScrollView(this).apply { isFillViewport = false; addView(right) }
+        columns.addView(rightScroll, LinearLayout.LayoutParams(0, -1, 1f))
         right.addView(text("2. Home button and kids lock", 20f, bold = true, color = ACCENT))
         right.addView(text("This makes the Home button, and turning on the TV, bring you here instead of the regular Google TV screen. It also makes the kids math lock work everywhere, even from search and voice.\n\nPress the button below, find \"Rag House: Home button and kids lock\" in the list, and turn it on.", 15f, color = SOFT).apply { setPadding(0, dp(8), 0, dp(14)) })
         homeStatus = text("", 17f, bold = true)
         right.addView(homeStatus)
         homeButton = button("Turn it on") { openAccessibilitySettings() }
         right.addView(homeButton, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
+
+        // Turn Google TV's own home screen off, so the TV starts straight on Rag House
+        right.addView(text("3. Skip Google TV completely", 20f, bold = true, color = ACCENT).apply { setPadding(0, dp(26), 0, 0) })
+        googleStatus = text("", 15f, color = SOFT).apply { setPadding(0, dp(8), dp(12), dp(10)) }
+        right.addView(googleStatus)
+        googleButton = button("Turn off Google TV home") { toggleGoogleHome() }
+        right.addView(googleButton, LinearLayout.LayoutParams(-2, -2))
 
         val back = button("Back to Rag House") { finish() }
         root.addView(back, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
@@ -115,6 +132,104 @@ class SetupActivity : Activity() {
         homeStatus.text = if (on) "✓  It's on" else "It's off"
         homeStatus.setTextColor(if (on) Color.parseColor("#7EE08A") else Color.WHITE)
         homeButton.text = if (on) "Open the setting again" else "Turn it on"
+        if (!working) showGoogleHomeState()
+    }
+
+    // ---------------- Google TV home on/off ----------------
+
+    private fun googleHomeOn(): Boolean = try {
+        packageManager.getApplicationInfo(GOOGLE_HOME, android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS).enabled
+    } catch (_: Exception) {
+        false // not on this device
+    }
+
+    private fun googleHomeInstalled(): Boolean = try {
+        packageManager.getApplicationInfo(GOOGLE_HOME, android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS); true
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun debuggingOn(): Boolean =
+        Settings.Global.getInt(contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
+
+    private fun showGoogleHomeState() {
+        googleStatus.setTextColor(SOFT)
+        when {
+            !googleHomeInstalled() -> {
+                googleStatus.text = "This TV doesn't have the Google TV home screen, so there's nothing to turn off."
+                googleButton.visibility = android.view.View.GONE
+            }
+            !googleHomeOn() -> {
+                googleStatus.text = "✓  Google TV home is off. The TV starts straight on Rag House, with no Google screens or ads."
+                googleStatus.setTextColor(Color.parseColor("#7EE08A"))
+                googleButton.text = "Turn Google TV home back on"
+            }
+            else -> {
+                googleStatus.text = "Turns off Google's home screen and its ads, so the TV starts straight on Rag House. " +
+                    "First turn on USB debugging: Settings → System → Developer options. Rag House turns it back off when it's done."
+                googleButton.text = "Turn off Google TV home"
+            }
+        }
+    }
+
+    private fun toggleGoogleHome() {
+        if (working) return
+        val turnOff = googleHomeOn()
+        if (!debuggingOn()) {
+            googleStatus.setTextColor(Color.WHITE)
+            googleStatus.text = "USB debugging is off. Opening Developer options: turn on USB debugging, then come back and press the button again.\n" +
+                "No Developer options? Go to Settings → System → About and press OK on \"Android TV OS build\" 7 times."
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+            } catch (_: Exception) {
+                try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
+            }
+            return
+        }
+        working = true
+        googleButton.isEnabled = false
+        googleStatus.setTextColor(Color.WHITE)
+        googleStatus.text = "Connecting…"
+        val cmds = if (turnOff) listOf(
+            "cmd package set-home-activity $packageName/.MainActivity",
+            "pm disable-user --user 0 $GOOGLE_HOME",
+            "pm list packages $GOOGLE_SETUP | grep -q $GOOGLE_SETUP && pm disable-user --user 0 $GOOGLE_SETUP",
+            "settings put global adb_enabled 0",
+        ) else listOf(
+            "pm enable $GOOGLE_HOME",
+            "pm list packages $GOOGLE_SETUP | grep -q $GOOGLE_SETUP && pm enable $GOOGLE_SETUP",
+            "settings put global adb_enabled 0",
+        )
+        Thread {
+            val error = try {
+                LocalAdb(this).run(cmds) {
+                    runOnUiThread {
+                        googleStatus.text = "On the TV: check \"Always allow from this computer\" and press OK on \"Allow USB debugging?\""
+                    }
+                }
+                null
+            } catch (e: LocalAdb.Problem) {
+                e.message
+            } catch (e: Exception) {
+                // The last command turns debugging off and drops the connection; that's expected
+                if (googleHomeOn() != turnOff) null else "Something went wrong (${e.javaClass.simpleName}). Try again."
+            }
+            runOnUiThread {
+                working = false
+                googleButton.isEnabled = true
+                if (error == null && googleHomeOn() != turnOff) {
+                    SecurityLog.add(if (turnOff) "Google TV home turned off" else "Google TV home turned back on")
+                    showGoogleHomeState()
+                    googleStatus.text = if (turnOff)
+                        "✓  Done. Google TV home is off, and USB debugging is off again. Turn the TV off and on: it starts on Rag House."
+                    else
+                        "✓  Done. Google TV home is back on, and USB debugging is off again."
+                } else {
+                    googleStatus.setTextColor(Color.parseColor("#FF8A80"))
+                    googleStatus.text = error ?: "It didn't take. Make sure USB debugging is on and try again."
+                }
+            }
+        }.start()
     }
 
     private fun isHomeWatchOn(): Boolean {
