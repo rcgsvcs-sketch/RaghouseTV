@@ -52,22 +52,20 @@ object Remote {
                 return null
             }
             in NAV -> {
-                // Rag House itself is on screen: press the key right in it (works on any Android version)
+                // Android 13+: press it like a real remote, in any app (Rag House included)
+                if (svc != null && Build.VERSION.SDK_INT >= 33) {
+                    svc.performGlobalAction(NAV.getValue(key))
+                    return null
+                }
+                // Older Android: press it inside Rag House ourselves
                 val home = MainActivity.current
                 if (home != null && home.hasWindowFocus()) {
                     val code = NAV_KEYS.getValue(key)
-                    home.runOnUiThread {
-                        home.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-                        home.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
-                    }
+                    home.runOnUiThread { home.remoteKey(code) }
                     return null
                 }
                 svc ?: return NEEDS_SERVICE
-                if (Build.VERSION.SDK_INT < 33) {
-                    return "The arrows only work inside Rag House on this stick's Android version. Use the TV remote inside other apps."
-                }
-                svc.performGlobalAction(NAV.getValue(key))
-                return null
+                return "The arrows only work inside Rag House on this stick's Android version. Use the TV remote inside other apps."
             }
             in MEDIA -> {
                 val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager

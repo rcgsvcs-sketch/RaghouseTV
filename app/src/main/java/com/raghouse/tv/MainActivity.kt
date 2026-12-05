@@ -39,6 +39,34 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
 
+    /**
+     * A key from the phone remote. A key made by an app doesn't move focus on its own
+     * (Android only does that for real remotes), so move it here if nothing else used the key.
+     */
+    fun remoteKey(code: Int) {
+        val t = android.os.SystemClock.uptimeMillis()
+        fun ev(action: Int) = KeyEvent(t, t, action, code, 0, 0, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, android.view.InputDevice.SOURCE_DPAD)
+        val used = dispatchKeyEvent(ev(KeyEvent.ACTION_DOWN))
+        dispatchKeyEvent(ev(KeyEvent.ACTION_UP))
+        if (used) return
+        val now = currentFocus
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER) {
+            now?.performClick()
+            return
+        }
+        val dir = when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
+            KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
+            KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT
+            else -> View.FOCUS_RIGHT
+        }
+        if (now == null) {
+            window.decorView.requestFocus(dir)
+            return
+        }
+        now.focusSearch(dir)?.requestFocus(dir)
+    }
+
     companion object {
         /** Icons per row, like the Apple TV home screen */
         const val COLUMNS = 5
