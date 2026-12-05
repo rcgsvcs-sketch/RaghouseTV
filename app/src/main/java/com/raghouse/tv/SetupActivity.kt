@@ -101,7 +101,7 @@ class SetupActivity : Activity() {
         right.addView(text("This makes the Home button, and turning on the TV, bring you here instead of the regular Google TV screen. It also makes the kids math lock work everywhere, even from search and voice.\n\nPress the button below, find \"Rag House: Home button and kids lock\" in the list, and turn it on.", 15f, color = SOFT).apply { setPadding(0, dp(8), 0, dp(14)) })
         homeStatus = text("", 17f, bold = true)
         right.addView(homeStatus)
-        homeButton = button("Turn it on") { openAccessibilitySettings() }
+        homeButton = button("Turn it on") { turnOnHomeWatch() }
         right.addView(homeButton, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
 
         // Turn Google TV's own home screen off, so the TV starts straight on Rag House
@@ -132,6 +132,10 @@ class SetupActivity : Activity() {
         val on = isHomeWatchOn()
         homeStatus.text = if (on) "✓  It's on" else "It's off"
         homeStatus.setTextColor(if (on) Color.parseColor("#7EE08A") else Color.WHITE)
+        if (!on && !working) homeStatus.text = if (debuggingOn())
+            "It's off. USB debugging is on, so press Turn it on and Rag House switches it on for you."
+        else
+            "It's off. If the switch keeps flipping back off (Android blocks it for apps from Downloader), turn on USB debugging in Developer options, then press Turn it on again."
         homeButton.text = if (on) "Open the setting again" else "Turn it on"
         if (!working) showGoogleHomeState()
     }
@@ -257,6 +261,59 @@ class SetupActivity : Activity() {
         return enabled.split(':').any {
             ComponentName.unflattenFromString(it)?.let { c -> c == me } ?: false
         }
+    }
+
+    /**
+     * Android blocks this switch for apps installed from Downloader ("restricted setting"),
+     * so it flips straight back off. With USB debugging on, Rag House turns it on itself.
+     */
+    private fun turnOnHomeWatch() {
+        if (isHomeWatchOn() || !debuggingOn()) {
+            openAccessibilitySettings()
+            return
+        }
+        if (working) return
+        working = true
+        homeButton.isEnabled = false
+        homeStatus.setTextColor(Color.WHITE)
+        homeStatus.text = "Connecting…"
+        val me = ComponentName(this, HomeWatchService::class.java).flattenToString()
+        val current = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            ?.split(':')?.filter { it.isNotBlank() && it != me && it != "null" } ?: emptyList()
+        val list = (current + me).joinToString(":")
+        val cmds = listOf(
+            "appops set $packageName ACCESS_RESTRICTED_SETTINGS allow",
+            "settings put secure enabled_accessibility_services '$list'",
+            "settings put secure accessibility_enabled 1",
+            "settings put global adb_enabled 0",
+        )
+        Thread {
+            val error = try {
+                LocalAdb(this).run(cmds) {
+                    runOnUiThread {
+                        homeStatus.text = "On the TV: check \"Always allow from this computer\" and press OK on \"Allow USB debugging?\""
+                    }
+                }
+                null
+            } catch (e: LocalAdb.Problem) {
+                e.message
+            } catch (e: Exception) {
+                null // the last command turns debugging off and drops the connection
+            }
+            Thread.sleep(800)
+            runOnUiThread {
+                working = false
+                homeButton.isEnabled = true
+                onResume()
+                if (isHomeWatchOn()) {
+                    SecurityLog.add("Home button and kids lock turned on with USB debugging")
+                    homeStatus.text = "✓  It's on, and USB debugging is off again. The phone remote's arrows, OK, Back and Home work now."
+                } else {
+                    homeStatus.setTextColor(Color.parseColor("#FF8A80"))
+                    homeStatus.text = error ?: "It didn't take. Make sure USB debugging is on and try again."
+                }
+            }
+        }.start()
     }
 
     private fun openAccessibilitySettings() {
