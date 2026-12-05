@@ -455,8 +455,11 @@ class MainActivity : Activity() {
 
     private fun reloadPhotos() {
         val mine = PhotoStore.list().map { it.path }
+        val before = photos.toSet()
+        // Photos that just arrived from a phone go first, so you see them right away
+        val fresh = if (before.any { !it.startsWith("asset:") }) mine.filter { it !in before } else emptyList()
         photos = if (mine.isNotEmpty()) {
-            mine.shuffled()
+            fresh.sorted() + (mine - fresh.toSet()).shuffled()
         } else {
             (assets.list("samples") ?: emptyArray()).map { "asset:samples/$it" }
         }

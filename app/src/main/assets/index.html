@@ -540,7 +540,7 @@
     var done = 0, failed = 0, i = 0, prog = $("progress");
     function next() {
       if (i >= files.length) {
-        prog.innerHTML = '<span class="ok">Added ' + done + ' photo' + (done === 1 ? '' : 's') + '.</span>' + (failed ? ' <span class="err">' + failed + ' couldn’t be added.</span>' : '');
+        prog.innerHTML = '<span class="ok">Added ' + done + ' photo' + (done === 1 ? '' : 's') + (done ? '. They show on the TV next, starting now.' : '.') + '</span>' + (failed ? ' <span class="err">' + failed + ' couldn’t be added.</span>' : '');
         refresh();
         return;
       }
