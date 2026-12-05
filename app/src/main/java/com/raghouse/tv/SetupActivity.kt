@@ -19,10 +19,6 @@ import com.google.zxing.qrcode.QRCodeWriter
 
 /** Shows how to add photos from a phone, and turns on the Home button takeover. */
 class SetupActivity : Activity() {
-    companion object {
-        const val GOOGLE_HOME = "com.google.android.apps.tv.launcherx"
-        const val GOOGLE_SETUP = "com.google.android.tungsten.setupwraith"
-    }
 
     private lateinit var homeStatus: TextView
     private lateinit var homeButton: Button
@@ -279,6 +275,8 @@ class SetupActivity : Activity() {
     }
 
     companion object {
+        const val GOOGLE_HOME = "com.google.android.apps.tv.launcherx"
+        const val GOOGLE_SETUP = "com.google.android.tungsten.setupwraith"
         private val ACCENT = Color.parseColor("#F5B942")
         private val SOFT = Color.parseColor("#C0FFFFFF")
     }
