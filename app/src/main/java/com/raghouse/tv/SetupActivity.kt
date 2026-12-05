@@ -30,6 +30,16 @@ class SetupActivity : Activity() {
     private lateinit var googleStatus: TextView
     private lateinit var googleButton: Button
     @Volatile private var working = false
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var shownUrl: String? = null
+
+    /** Right after the TV turns on, Wi-Fi may not be connected yet: keep checking until it is. */
+    private val addressCheck = object : Runnable {
+        override fun run() {
+            showAddress()
+            if (shownUrl == null) handler.postDelayed(this, 2000)
+        }
+    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -110,14 +120,9 @@ class SetupActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        val url = Prefs.uploadUrl()
-        if (url == null) {
-            addressText.text = "Connect the TV to Wi-Fi first"
-            qr.setImageDrawable(null)
-        } else {
-            addressText.text = url
-            qr.setImageBitmap(makeQr(url))
-        }
+        shownUrl = null
+        handler.removeCallbacks(addressCheck)
+        handler.post(addressCheck)
         pinText.text = "PIN:  ${Prefs.pin}"
         val phones = Sessions.count()
         phonesText.text = if (phones == 0) "No phones signed in." else "$phones phone${if (phones == 1) "" else "s"} signed in."
@@ -129,6 +134,24 @@ class SetupActivity : Activity() {
         homeStatus.setTextColor(if (on) Color.parseColor("#7EE08A") else Color.WHITE)
         homeButton.text = if (on) "Open the setting again" else "Turn it on"
         if (!working) showGoogleHomeState()
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(addressCheck)
+        super.onPause()
+    }
+
+    private fun showAddress() {
+        val url = Prefs.uploadUrl()
+        if (url == shownUrl && url != null) return
+        if (url == null) {
+            addressText.text = "Waiting for Wi-Fi…"
+            qr.setImageDrawable(null)
+        } else {
+            addressText.text = url
+            qr.setImageBitmap(makeQr(url))
+        }
+        shownUrl = url
     }
 
     // ---------------- Google TV home on/off ----------------
